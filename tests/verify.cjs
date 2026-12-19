@@ -30,6 +30,31 @@ async function main(engine){
   return p
  }
  try{
+ if(engine==='chromium'){
+  const leader=await page('rtc'),visitor=await page('rtc')
+
+  for(const tab of [leader,visitor]){
+   await tab.setViewportSize({width:320,height:820})
+   await tab.click('#btnCollab');await tab.fill('#stunInput','')
+   assert.match(await tab.textContent('#rtcProgress'),/Nicht verbunden/)
+   assert.ok(await tab.isDisabled('#rtcDisconnect'))
+  }
+  await visitor.fill('#sdpRemote','{}');await visitor.click('#btnRtcGuest')
+  await visitor.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.includes('vollständige Angebot'))
+  for(let i=0;i<2;i++){
+   await leader.click('#btnRtcHost');await leader.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Angebot bereit'))
+   await visitor.fill('#sdpRemote',await leader.inputValue('#sdpLocal'))
+   await visitor.click('#btnRtcGuest');await visitor.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Antwort bereit'))
+   await leader.fill('#sdpRemote',await visitor.inputValue('#sdpLocal'));await leader.click('#btnRtcAccept')
+   for(const tab of [leader,visitor]){
+    await tab.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Nachrichtenkanal offen'))
+    assert.equal(await tab.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true)
+   }
+   await leader.click('#rtcDisconnect')
+   for(const tab of [leader,visitor])await tab.waitForFunction(()=>document.querySelector('#rtcProgress').textContent.startsWith('Nicht verbunden'))
+  }
+  await visitor.context().close();await leader.context().close()
+ }
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
@@ -90,6 +115,19 @@ async function main(engine){
   }
  }
  await narrow.context().close()
+ if(engine==='chromium'){
+  const one=await page(),two=await page('',one.context())
+  for(const tab of [one,two])await tab.clock.setFixedTime(new Date('2026-10-10T09:00:00Z'))
+  await Promise.all([one.fill('#formTitleInput','Titel A'),two.fill('#formDescInput','Beschreibung B')])
+  for(const tab of [one,two])await tab.waitForFunction(()=>testApi.state.form.title==='Titel A'&&testApi.state.form.description==='Beschreibung B')
+  for(const tab of [one,two]){await tab.reload();await tab.waitForFunction(()=>testApi.state.form?.title==='Titel A'&&testApi.state.form.description==='Beschreibung B');await tab.focus('#formTitleInput')}
+  await Promise.all([one.fill('#formTitleInput','Zweig A'),two.fill('#formTitleInput','Zweig B')])
+  await one.waitForSelector('[data-resolve="title"]')
+  await one.locator('[data-resolve="title"]').filter({hasText:/Zweig A$/}).click()
+  await two.waitForFunction(()=>testApi.state.form.title==='Zweig A'&&!document.querySelector('[data-resolve="title"]'))
+  await one.reload();await one.waitForFunction(()=>testApi.state.form?.title==='Zweig A')
+  await one.context().close()
+ }
  const history=await page()
  await history.evaluate(async()=>{
   const {state,persist,mergeData,schema}=testApi
@@ -98,7 +136,7 @@ async function main(engine){
   const record=(id,answers)=>state.responses.push({id,formId:state.form.id,schema:schema(state.form),submittedAt:new Date().toISOString(),answers})
   record('r1',{color:'Rot'});record('r2',{color:'Blau'})
   const saved=structuredClone({form:state.form,responses:state.responses})
-  await persist()
+  await persist(true,true)
   state.form.fields[0].label='Geburtsort';record('r3',{color:'Probeort'})
   state.form.fields.unshift({...state.form.fields[0],id:'copy'});record('r4',{copy:'Stadt',color:'Dorf'})
   state.form.fields.reverse();state.form.fields.shift()
@@ -143,7 +181,7 @@ async function main(engine){
     const {state,persist,compressJson}=testApi
     state.form.fields=[{id:'alt',label:'Bisher',type:'text'},{id:'weg',label:'Entfernt',type:'text'}]
     state.responses=[]
-    await persist()
+    await persist(true,true)
     const token=await compressJson({form:state.form})
     state.form.fields=[{id:'alt',label:'Geändert',type:'text'},{id:'neu',label:'Neue Frage',required:true,type:'text'}]
     await persist();return token
@@ -182,6 +220,28 @@ async function main(engine){
    await host.evaluate(d=>peer.setRemoteDescription(d),answer)
    for(const p of [host,guest])await p.waitForFunction(()=>window.link?.readyState==='open')
   }
+  for(const tab of [host,guest])await tab.clock.setFixedTime(new Date('2026-10-10T09:00:00Z'))
+  await host.fill('#formTitleInput','Teamtitel');await guest.fill('#formDescInput','Teamtext')
+  await host.evaluate(()=>{const f=testApi.state.form;f.fields[1].label='Bedingte Frage';return testApi.persist()})
+  await guest.evaluate(()=>{const f=testApi.state.form;f.fields.pop();return testApi.persist()})
+  await connect()
+  for(const tab of [host,guest])await tab.waitForFunction(()=>testApi.state.form.title==='Teamtitel'&&testApi.state.form.description==='Teamtext')
+  for(const tab of [host,guest])await tab.waitForFunction(()=>{
+    const f=testApi.state.form.fields
+    return f.length===6&&f[1].label==='Bedingte Frage'&&f[1].condition.fieldId===f[0].id
+  })
+  await host.evaluate(()=>link.close());await guest.waitForFunction(()=>link.readyState==='closed')
+  for(const tab of [host,guest])await tab.evaluate(()=>peer.close())
+  await host.fill('#formTitleInput','Titel links');await guest.fill('#formTitleInput','Titel rechts')
+  await connect()
+  for(const tab of [host,guest])await tab.waitForSelector('[data-resolve=title]')
+  await guest.locator('[data-resolve=title]').filter({hasText:'Titel rechts'}).click()
+  await host.waitForFunction(()=>testApi.state.form.title==='Titel rechts'&&!document.querySelector('[data-resolve=title]'))
+  for(const tab of [host,guest]){
+    await tab.reload();await tab.waitForFunction(()=>testApi.state.form?.title==='Titel rechts'&&testApi.state.form.description==='Teamtext')
+    assert.equal(await tab.locator('[data-resolve=title]').count(),0)
+    assert.equal(await tab.evaluate(()=>testApi.state.form.fields.length),6)
+  }
   await connect()
   await host.evaluate(()=>link.send('{'))
   await host.waitForTimeout(140)
@@ -189,6 +249,8 @@ async function main(engine){
   await guest.waitForFunction(()=>testApi.state.responses.some(x=>x.id==='new'))
   await host.click('[data-view=analytics]')
   host.removeAllListeners('dialog');host.on('dialog',d=>d.accept())
+  assert.equal(await host.locator('#reportVersion option').count(),2)
+  await host.selectOption('#reportVersion','1')
   await host.click('[data-del-resp="new"]')
   await guest.waitForFunction(()=>testApi.state.deletedResponses.includes('new'))
   await guest.evaluate(()=>{testApi.state.form.title='Folgeänderung';return testApi.persist()})
