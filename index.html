@@ -544,31 +544,58 @@
         req.onerror = () => reject(req.error);
       });
     }
-    async function dbGet(key) {
-      try {
-        const db = await openDB();
-        return await new Promise((res, rej) => {
-          const tx = db.transaction(STORE_NAME, "readonly");
-          const req = tx.objectStore(STORE_NAME).get(key);
-          req.onsuccess = () => res(req.result);
-          req.onerror = () => rej(req.error);
-        });
-      } catch {
-        try { return JSON.parse(localStorage.getItem(DB_NAME + ":" + key) || "null"); } catch { return null; }
+    let writeFailed=false;
+    function writeResult(ok){
+      writeFailed=!ok;
+      let el=document.getElementById("writeProblem");
+      if(ok){el?.remove();return true}
+      const status=document.getElementById("saveStatus");
+      if(status){status.className="pill";status.textContent="Nicht gespeichert"}
+      if(!el){
+        el=document.createElement("div");el.id="writeProblem";el.setAttribute("role","alert");
+        el.style.cssText="padding:10px 16px;background:#711c3b;color:white;overflow-wrap:anywhere";
+        el.textContent="Speichern fehlgeschlagen. Diesen Tab offen lassen und die Daten vor dem Schließen sichern.";
+        document.body.prepend(el)
       }
+      return false
     }
-    async function dbSet(key, val) {
-      try {
-        const db = await openDB();
-        await new Promise((res, rej) => {
-          const tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).put(val, key);
-          tx.oncomplete = res;
-          tx.onerror = () => rej(tx.error);
+    window.addEventListener("beforeunload",e=>{if(writeFailed){e.preventDefault();e.returnValue=""}});
+    async function dbSet(key,data){
+      const backup=DB_NAME+":"+key,recovery=backup+":recovery";
+      let db,old;
+      try{old=localStorage.getItem(recovery)}catch{}
+      try{
+        db=await openDB();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction(STORE_NAME,"readwrite");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          tx.objectStore(STORE_NAME).put(data,key)
         });
-      } catch {
-        try { localStorage.setItem(DB_NAME + ":" + key, JSON.stringify(val)); } catch {}
-      }
+        try{if(old&&localStorage.getItem(recovery)===old)localStorage.removeItem(recovery)}catch{}
+        return writeResult(true)
+      }catch{
+        try{
+          localStorage.setItem(recovery,JSON.stringify(data));
+          return writeResult(true)
+        }catch{return writeResult(false)}
+      }finally{db?.close()}
+    }
+    async function dbGet(key){
+      const backup=DB_NAME+":"+key;
+      try{
+        const pending=localStorage.getItem(backup+":recovery");
+        if(pending!==null)return JSON.parse(pending)
+      }catch{}
+      let db;
+      try{
+        db=await openDB();
+        const value=await new Promise((resolve,reject)=>{
+          const r=db.transaction(STORE_NAME,"readonly").objectStore(STORE_NAME).get(key);
+          r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)
+        });
+        if(value!=null)return value
+      }catch{}finally{db?.close()}
+      try{return JSON.parse(localStorage.getItem(backup))}catch{return null}
     }
 
     function makeTemplates() {
@@ -706,7 +733,7 @@
       if(typeof f?.id!=="string"||!Array.isArray(f.fields))return false;
       const seen=new Set();
       for(const x of f.fields){
-        if(!x||!x.id||typeof x.label!=="string"||seen.has(x.id)||x.condition?.fieldId&&!seen.has(x.condition.fieldId))return false;
+        if(typeof x?.id!=="string"||!x.id||!FIELD_TYPES.some(t=>t.type===x.type)||["single","multi"].includes(x.type)&&(!Array.isArray(x.options)||x.options.some(o=>typeof o!=="string"))||typeof x.label!=="string"||seen.has(x.id)||x.condition?.fieldId&&!seen.has(x.condition.fieldId))return false;
         seen.add(x.id)
       }
       return true
@@ -740,7 +767,7 @@
         return
       }
       state.form.updatedAt = new Date().toISOString();
-      await dbSet("workspace", { form: state.form, responses: state.responses });
+      if(!await dbSet("workspace",{form:state.form,responses:state.responses}))return false;
       document.getElementById("saveStatus").innerHTML = '<span class="dot"></span> Lokal gespeichert';
       if (broadcast) {
         const payload = { from: nodeId, type: "sync", form: state.form, responses: state.responses };
@@ -1192,11 +1219,16 @@
       state.draftAnswers = {};
       state.cardIndex = 0;
       document.getElementById("respondentName").value = "";
-      await persist();
+      const stored=await persist();
       renderHeader();
       document.getElementById("liveForm").hidden = true;
       document.getElementById("liveThanks").hidden = false;
       if(state.sharedOnly)document.querySelector("#liveThanks p").textContent="Antwort in diesem Tab erfasst. Ohne bestätigten Empfang die JSON-Datei an die Umfrageleitung übergeben.";
+      if(stored!==false&&!state.sharedOnly)document.querySelector("#liveThanks p").textContent="Deine Antwort ist lokal gespeichert.";
+      if(stored===false){
+        document.querySelector("#liveThanks p").textContent="Antwort nicht gespeichert. Jetzt die JSON-Datei sichern.";
+        return
+      }
       showToast(state.sharedOnly?"Antwort erfasst. Ohne Live-Verbindung bitte als JSON weitergeben.":"Antwort erfolgreich gespeichert");
     };
 
@@ -1424,7 +1456,7 @@
     document.getElementById("btnDoReplace").onclick = async () => {
       try {
         const data = await readUploadedJson();
-        if(!validForm(data?.form)||data.responses&&!Array.isArray(data.responses)){showToast("JSON enthält kein gültiges Formular"); return; }
+        if(!validForm(data?.form)||data.responses&&(!Array.isArray(data.responses)||data.responses.some(r=>!r?.answers||r.formId!==data.form.id||!r.id))){showToast("JSON enthält kein gültiges Formular"); return; }
         if(!confirm("Lokales Formular und alle bisherigen Antworten ersetzen?"))return;
         state.form = data.form;
         state.responses = Array.isArray(data.responses) ? data.responses : [];
