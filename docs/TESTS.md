@@ -49,3 +49,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Noch nicht zugeordnete Antworten bleiben außerhalb von Auswertung und CSV. Die Schaltflächen nennen den jeweiligen Vorgang. Frage, Feldtyp und Aktionen stehen untereinander. Auch beim Abgleich mit einem zweiten Bearbeiter bleiben die offenen Antworten getrennt.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Bewertungen und Verschiebeaktionen präzisieren
+
+Sternbewertungen nennen die Skala. Die Verschiebeaktionen nennen die gewählte Frage.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

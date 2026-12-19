@@ -8,6 +8,8 @@ Die Auswertung gruppiert Antworten nach ursprünglichem Fragenstand und trennt A
 
 Noch nicht zugeordnete Antworten bleiben außerhalb von Auswertung und CSV. Die Schaltflächen nennen den jeweiligen Vorgang. Frage, Feldtyp und Aktionen stehen untereinander. Auch beim Abgleich mit einem zweiten Bearbeiter bleiben die offenen Antworten getrennt.
 
+Sternbewertungen nennen die Skala. Die Verschiebeaktionen nennen die gewählte Frage.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
