@@ -312,6 +312,18 @@
     summary{cursor:pointer;min-height:44px;padding-block:10px}
     @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
 
+      .field-item{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+    .field-item .field-meta{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;justify-items:start;padding:5px;height:auto;white-space:normal}
+    .field-title{white-space:normal;overflow:visible;line-height:1.4;overflow-wrap:anywhere}
+    .field-type-badge{max-width:100%;width:fit-content;overflow-wrap:normal;line-height:1.45}
+    .field-controls{justify-content:flex-end;gap:6px}
+    .field-controls button{min-width:44px;min-height:44px}
+    nav.tabs button{overflow-wrap:normal;flex-wrap:wrap}
+    #respBadge{white-space:nowrap}
+    @media screen and (max-width:540px){
+      nav.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+      nav.tabs button[data-view=analytics]{grid-column:1/-1}
+    }
   </style>
 </head>
 <body>
@@ -855,7 +867,7 @@
       host.replaceChildren();
       document.getElementById("pendingBox").hidden=!state.pending.length||state.sharedOnly;
       if(state.sharedOnly)return;
-      for(const row of state.pending){
+      for(const [rowIndex,row] of state.pending.entries()){
         const detail=document.createElement("details"),summary=document.createElement("summary");
         summary.textContent=(row.respondent||"Anonym")+" · "+(row.submittedAt||row.id);
         detail.append(summary);
@@ -870,7 +882,7 @@
           fields.push({select,value})
         }
         const action=(title,fn)=>{
-          const b=document.createElement("button");b.type="button";b.textContent=title;b.onclick=fn;b.className="btn-pale";detail.append(b)
+          const b=document.createElement("button");b.type="button";b.textContent=title;b.setAttribute("aria-label",title+" · Antwort "+(rowIndex+1));b.onclick=fn;b.className="btn-pale";detail.append(b)
         };
         action("Original als JSON sichern",()=>downloadBlob("antwort-original.json",JSON.stringify({response:row},null,2),"application/json"));
         action("Zuordnung übernehmen",async()=>{
@@ -1077,7 +1089,7 @@
       document.getElementById("saveStatus").innerHTML = '<span class="dot"></span> Lokal gespeichert';
       displayChanges();
       if (broadcast) {
-        const payload = { from:nodeId,type:"sync",form:state.form,responses:state.responses,deletedResponses:state.deletedResponses };
+        const payload = { from:nodeId,type:"sync",form:state.form,responses:state.responses,pending:state.pending,deletedResponses:state.deletedResponses };
         if (bc) bc.postMessage({type:"refresh",from:nodeId});
         rtcSend(payload);
       }
@@ -1104,13 +1116,20 @@
       }
       const list=Array.isArray(incoming.responses)?incoming.responses:incoming.response?[incoming.response]:[];
       const ids=new Set([...state.deletedResponses,...state.responses.map(r=>r.id),...state.pending.map(r=>r.id)]);
-      for(const r of [...list,...(Array.isArray(incoming.pending)?incoming.pending:[])]){
-        if(!r?.id||!r.answers||ids.has(r.id))continue;
+      const pending=Array.isArray(incoming.pending)?incoming.pending:[];
+      for(const [r,unconfirmed] of [...list.map(r=>[r,false]),...pending.map(r=>[r,true])]){
+        if(!r?.id||!r.answers||state.deletedResponses.includes(r.id))continue;
+        if(ids.has(r.id)){
+          const old=state.pending.find(row=>row.id===r.id);
+          if(unconfirmed||!old||!r.original||r.formId!==state.form.id||
+             !same(old.answers,r.original.answers)||!same(old.schema,r.original.schema))continue;
+          state.pending=state.pending.filter(row=>row.id!==r.id)
+        }
         if(r.formId!==state.form.id){showToast("Falsches Formular. Originaldatei im zugehörigen Formular öffnen.");continue}
         ids.add(r.id);
         // Eine Einreichung wird erst nach Prüfung übernommen. Ein
         // synchronisierter Bestand ist bereits erhoben und bleibt getrennt.
-        if(!Array.isArray(incoming.responses)&&!compatible(r)){
+        if(unconfirmed||!Array.isArray(incoming.responses)&&!compatible(r)){
           state.pending.push(structuredClone(r));
           showToast("Andere Formularversion. Original unter Auswertung → Zuordnung prüfen gesichert.");
           continue
@@ -1163,7 +1182,7 @@
           if(channel!==dc)return;
           if(msg.type==="hello"){
             team=!!msg.team&&msg.formId===state.form.id&&!state.sharedOnly;
-            if(team)rtcSend({from:nodeId,type:"sync",form:state.form,responses:state.responses,deletedResponses:state.deletedResponses});
+            if(team)rtcSend({from:nodeId,type:"sync",form:state.form,responses:state.responses,pending:state.pending,deletedResponses:state.deletedResponses});
             else if(msg.formId!==state.form.id)setRtcUi("Anderes Formular · keine Übertragung",false);
             return
           }
@@ -1229,8 +1248,8 @@
               '<span class="field-type-badge">' + esc(tLabel) + condTag + '</span>' +
             '</button>' +
             '<div class="field-controls">' +
-              '<button type="button" class="icon-btn" data-act="up" title="Nach oben"' + (idx === 0 ? " disabled" : "") + '>↑</button>' +
-              '<button type="button" class="icon-btn" data-act="down" title="Nach unten"' + (idx === state.form.fields.length - 1 ? " disabled" : "") + '>↓</button>' +
+              '<button type="button" class="icon-btn" data-act="up" aria-label="Frage nach oben · '+esc(f.label)+'" title="Nach oben"' + (idx === 0 ? " disabled" : "") + '>↑</button>' +
+              '<button type="button" class="icon-btn" data-act="down" aria-label="Frage nach unten · '+esc(f.label)+'" title="Nach unten"' + (idx === state.form.fields.length - 1 ? " disabled" : "") + '>↓</button>' +
               '<button type="button" class="icon-btn" data-act="dup" aria-label="Frage duplizieren · '+esc(f.label)+'" title="Duplizieren">⧉</button>' +
               '<button type="button" class="icon-btn" data-act="del" aria-label="Frage löschen · '+esc(f.label)+'" title="Löschen" style="color:var(--error)">✕</button>' +
             '</div></div>';

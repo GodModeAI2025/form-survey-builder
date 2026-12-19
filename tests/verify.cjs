@@ -193,6 +193,7 @@ async function main(engine){
   await owner.waitForFunction(()=>testApi.state.pending.length===1)
   await owner.reload();await owner.waitForFunction(()=>testApi.state.pending.length===1&&!testApi.state.responses.length)
   await owner.click('[data-view=analytics]');await owner.click('#pendingList summary')
+  assert.ok(await owner.getByRole('button',{name:/Original als JSON sichern · Antwort/}).count())
   assert.match(await owner.textContent('#pendingList'),/Bisher.*Erste Antwort.*Entfernt.*Zweite Antwort/s)
   const original=owner.waitForEvent('download')
   await owner.getByText('Original als JSON sichern',{exact:true}).click()
@@ -242,6 +243,21 @@ async function main(engine){
     assert.equal(await tab.locator('[data-resolve=title]').count(),0)
     assert.equal(await tab.evaluate(()=>testApi.state.form.fields.length),6)
   }
+  await connect()
+  const backup=await host.evaluate(()=>{
+    const {state}=testApi
+    const responses=[1,2,3].map(i=>({...state.responses[0],id:'geprüft'+i}))
+    return {form:state.form,responses,pending:[{...responses[0],id:'offen',answers:{alt:'NOCH_UNGEPRUEFT'}}]}
+  })
+  await host.evaluate(async data=>{testApi.mergeData(data);testApi.mergeData(data);await testApi.persist()},backup)
+  const verifyOpen=t=>t.waitForFunction(()=>testApi.state.responses.length===9&&testApi.state.pending.length===1)
+  await verifyOpen(host);await verifyOpen(guest)
+  await host.click('[data-view=analytics]')
+  const csvOpen=host.waitForEvent('download')
+  await host.click('#btnExportCsv')
+  const rows=fs.readFileSync(await (await csvOpen).path(),'utf8')
+  assert.equal(rows.includes('NOCH_UNGEPRUEFT'),false);assert.equal(rows.split('\r\n').length,10)
+  for(const t of [host,guest]){await t.reload();await verifyOpen(t)}
   await connect()
   await host.evaluate(()=>link.send('{'))
   await host.waitForTimeout(140)
