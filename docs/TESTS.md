@@ -13,3 +13,9 @@
 - **Kollaboration:** Zweiten Tab öffnen → Änderung im ersten Tab aktualisiert den zweiten Tab per `BroadcastChannel`.
 - **Export/Merge:** JSON exportieren, Eintrag löschen, per „Merge“ wieder einspielen → gelöschter Eintrag wird ohne Duplikate ergänzt.
 - **Druck:** `Strg+P` zeigt sauberes Layout ohne Steuerungs-Buttons.
+
+## Bedingte Antworten und Formularlinks trennen
+
+Nicht mehr sichtbare Antworten entfallen vor der Abgabe. Mehrfachklicks erzeugen keine weitere Antwort. Geteilte Formulare bleiben getrennt vom lokalen Entwurf. Die Sperre gilt pro Abgabe, ohne Identitätsprüfung.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
