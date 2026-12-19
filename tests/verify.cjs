@@ -15,6 +15,10 @@ async function main(engine){
   p.on('pageerror',e=>errors.push(String(e)))
   p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
   p.on('dialog',d=>d.dismiss())
+  if(profile==='absent')await p.addInitScript(()=>{
+    Object.defineProperty(window,'toolManager',{value:undefined})
+    Object.defineProperty(document,'modelContext',{value:undefined})
+  })
   if(['draft','chrome','both'].includes(profile))await p.addInitScript(mode=>{
     // Testdoubles für die beiden Plattformprofile, niemals in der Anwendung
     window.registered=[]
@@ -32,24 +36,60 @@ async function main(engine){
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
  }
  await p.keyboard.press('Tab');assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),'BODY')
+ const expected={"get_survey_summary": ["fields", "responses"]}
+ const absent=await page('absent')
+ assert.equal(await absent.evaluate(()=>!!window.toolManager||!!document.modelContext),false)
+ await absent.context().close()
  for(const profile of ['both','draft','chrome']){
   const t=await page(profile),results=await t.evaluate(async()=>{
-    let data=[]
+    const data=[]
     for(const [kind,x] of registered){
-      const schema=(kind==='draft'?x.naturalLanguageProperties:x).inputSchema
-      data.push([kind,x.name,schema.type,await x.execute({json:'{"demo":1}'})])
+      const props=kind==='draft'?x.naturalLanguageProperties:x
+      const input=x.name==='check_json'?{json:'{"private":"SYNTHETIC_1729"}'}:{}
+      const value=await x.execute(input)
+      data.push({kind,name:x.name,props:JSON.parse(JSON.stringify(props)),value})
+      if(x.name==='check_json'&&(await x.execute({json:'{'})).valid!==false)throw Error('JSON')
     }
     return data
   })
-  assert.equal(results.length,1)
-  assert.equal(new Set(results.map(r=>r[1])).size,results.length)
-  for(const [kind,name,type,result] of results){
-   assert.equal(type,'object');assert.equal(kind,profile==='chrome'?'chrome':'draft')
-   assert.ok(result&&Object.values(result).every(v=>['number','boolean'].includes(typeof v)),name)
+  assert.deepEqual(results.map(x=>x.name).sort(),Object.keys(expected).sort())
+  for(const {kind,name,props,value} of results){
+   assert.equal(kind,profile==='chrome'?'chrome':'draft')
+   assert.ok(props.description.length)
+   const {inputSchema:input,outputSchema:output}=props
+   assert.equal(input.type,'object');assert.equal(input.additionalProperties,false)
+   assert.deepEqual(input.required,name==='check_json'?['json']:[])
+   assert.deepEqual(Object.keys(input.properties),input.required)
+   assert.equal(output.type,'object');assert.equal(output.additionalProperties,false)
+   assert.deepEqual(Object.keys(output.properties).sort(),[...expected[name]].sort())
+   assert.deepEqual(output.required.sort(),[...expected[name]].sort())
+   assert.deepEqual(Object.keys(value).sort(),[...expected[name]].sort())
+   for(const key of expected[name]){
+    const flag=key==='requested'||key==='valid'
+    assert.equal(output.properties[key].type,flag?'boolean':'integer')
+    if(flag)assert.equal(value[key],key==='valid')
+    else assert.ok(Number.isSafeInteger(value[key])&&value[key]>=0)
+   }
+   assert.equal(props.annotations.readOnlyHint,!('requested' in value))
   }
   await t.context().close()
  }
  await p.emulateMedia({colorScheme:'light'})
+ const narrow=await page()
+ for(const width of [320,390]){
+  await narrow.setViewportSize({width,height:800})
+  for(const view of ["analytics"]){
+   await narrow.locator('[data-view="'+view+'"]').first().click()
+   const region=narrow.locator('[role=region][aria-label*="horizontal"]:visible').first()
+   await region.locator('td,th').first().waitFor({state:'attached'})
+   await region.focus()
+   await narrow.keyboard.press('ArrowRight')
+   assert.ok(await region.evaluate(r=>r.clientWidth<=innerWidth&&r.scrollWidth>=r.clientWidth&&
+     [...r.querySelectorAll('td,th')].every(c=>!c.offsetWidth||c.offsetWidth>=4*parseFloat(getComputedStyle(c).fontSize))&&
+     document.documentElement.scrollWidth<=innerWidth+1))
+  }
+ }
+ await narrow.context().close()
  const initial=await p.evaluate(()=>testApi.state.responses.length)
  await p.evaluate(()=>{testApi.state.form.fields=[{id:'one',type:'text',required:true,label:'Testfrage'}]})
  await click('[data-view=live]');await p.check('#previewOnly')
@@ -67,6 +107,33 @@ async function main(engine){
  }
 
  if(engine==='chromium'){
+  const owner=await page()
+  const old=await owner.evaluate(async()=>{
+    const {state,persist,compressJson}=testApi
+    state.form.fields=[{id:'alt',label:'Bisher',type:'text'},{id:'weg',label:'Entfernt',type:'text'}]
+    state.responses=[]
+    await persist()
+    const token=await compressJson({form:state.form})
+    state.form.fields=[{id:'alt',label:'Geändert',type:'text'},{id:'neu',label:'Neue Frage',required:true,type:'text'}]
+    await persist();return token
+  })
+  const respondent=await owner.context().newPage()
+  await respondent.goto(url+'#form='+old);await respondent.click('#modeClassicBtn')
+  await respondent.fill('[data-fid=alt]','Erste Antwort');await respondent.fill('[data-fid=weg]','Zweite Antwort')
+  await respondent.evaluate(()=>document.querySelector('#liveForm').requestSubmit())
+  await owner.waitForFunction(()=>testApi.state.pending.length===1)
+  await owner.reload();await owner.waitForFunction(()=>testApi.state.pending.length===1&&!testApi.state.responses.length)
+  await owner.click('[data-view=analytics]');await owner.click('#pendingList summary')
+  assert.match(await owner.textContent('#pendingList'),/Bisher.*Erste Antwort.*Entfernt.*Zweite Antwort/s)
+  const original=owner.waitForEvent('download')
+  await owner.getByText('Original als JSON sichern',{exact:true}).click()
+  assert.deepEqual(JSON.parse(fs.readFileSync(await (await original).path(),'utf8')).response.answers,{alt:'Erste Antwort',weg:'Zweite Antwort'})
+  await owner.locator('#pendingList select').first().selectOption('alt')
+  await owner.locator('#pendingList select').last().selectOption('neu')
+  owner.removeAllListeners('dialog');owner.on('dialog',d=>d.accept())
+  await owner.getByText('Zuordnung übernehmen',{exact:true}).click()
+  await owner.waitForFunction(()=>testApi.state.responses[0]?.answers.neu==='Zweite Antwort'&&!testApi.state.pending.length)
+  await owner.context().close()
   const host=await page('rtc'),guest=await page('rtc')
   const connect=async()=>{
    for(const [p,init] of [[host,true],[guest,false]])await p.evaluate(init=>{
@@ -87,8 +154,15 @@ async function main(engine){
   await connect()
   await host.evaluate(()=>link.send('{'))
   await host.waitForTimeout(140)
-  await host.evaluate(async()=>{const {state,persist}=testApi;state.responses.push({id:'new',formId:state.form.id,answers:{},submittedAt:new Date().toISOString()});await persist()})
+  await host.evaluate(async()=>{const {state,persist}=testApi;state.responses.push({id:'new',formId:state.form.id,answers:state.responses[0].answers,submittedAt:new Date().toISOString()});await persist()})
   await guest.waitForFunction(()=>testApi.state.responses.some(x=>x.id==='new'))
+  await host.click('[data-view=analytics]')
+  host.removeAllListeners('dialog');host.on('dialog',d=>d.accept())
+  await host.click('[data-del-resp="new"]')
+  await guest.waitForFunction(()=>testApi.state.deletedResponses.includes('new'))
+  await guest.evaluate(()=>{testApi.state.form.title='Folgeänderung';return testApi.persist()})
+  await host.waitForFunction(()=>testApi.state.form.title==='Folgeänderung')
+  assert.ok(!await host.evaluate(()=>testApi.state.responses.some(r=>r.id==='new')))
   await host.evaluate(()=>link.close());await guest.waitForFunction(()=>link.readyState==='closed')
   for(const p of [host,guest])await p.evaluate(()=>peer.close())
   await guest.evaluate(()=>{testApi.state.sharedOnly=true;testApi.state.responses=[]})
