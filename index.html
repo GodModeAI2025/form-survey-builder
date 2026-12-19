@@ -288,7 +288,25 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
-</style>
+
+    @media screen {
+      .table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap {
+        overflow:auto;max-inline-size:100%;min-inline-size:0;overscroll-behavior-inline:contain;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) table {
+        table-layout:auto;min-width:max-content;overflow-wrap:normal;word-break:normal;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) :is(td,th) {
+        min-width:6em;max-width:28em;overflow-wrap:break-word;word-break:normal;
+      }
+    }
+    @media screen and (max-width:650px){
+      .form-grid{grid-template-columns:minmax(0,1fr)}
+      .form-grid>*{min-width:0}
+      .form-grid .full{grid-column:1/-1}
+      .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -406,6 +424,11 @@
     </section>
 
     <section id="view-analytics" hidden>
+      <section id="pendingBox" class="card" hidden aria-labelledby="pendingTitle">
+        <h2 id="pendingTitle">Zuordnung prüfen</h2>
+        <p>Diese Antworten passen nicht zur aktuellen Version. Sie bleiben im lokalen Backup und zählen bis zur Klärung nicht mit. Vergleiche die Fragen, sichere das Original und wähle für jeden Wert ein passendes Feld. Bei fehlenden Pflichtangaben bitte einen neuen Link senden.</p>
+        <div id="pendingList"></div>
+      </section>
       <div class="kpi-grid" id="kpiGrid"></div>
       <div class="charts-grid" id="chartsGrid"></div>
       <div class="card">
@@ -418,7 +441,7 @@
             <button type="button" id="btnClearResponses" class="btn-danger btn-sm">Antworten leeren</button>
           </div>
         </div>
-        <div class="table-wrap" id="respTableWrap"></div>
+        <div class="table-wrap" id="respTableWrap" role="region" tabindex="0" aria-label="Antworten · horizontal blättern"></div>
       </div>
     </section>
   </main>
@@ -673,7 +696,7 @@
 
     let state = {
       form: null,
-      responses: [],
+      responses: [],pending:[],deletedResponses:[],
       selectedFieldId: null,
       view: "builder",
       liveMode: "card",
@@ -758,6 +781,78 @@
       return true;
     }
 
+    // Die Version beschreibt die Felder, nicht den Zeitpunkt des letzten Schreibens.
+    function schema(form){
+      return form.fields.map(f=>({id:f.id,type:f.type,label:f.label,required:!!f.required,options:f.options||[],condition:f.condition||null}))
+    }
+    function compatible(r){
+      if(r.formId!==state.form.id||!r.answers||typeof r.answers!=="object"||Array.isArray(r.answers))return false;
+      if(r.schema&&JSON.stringify(r.schema)!==JSON.stringify(schema(state.form)))return false;
+      const clean=cleanAnswers(r.answers);
+      if(!Object.keys(clean).length||Object.keys(clean).length!==Object.keys(r.answers).length)return false;
+      for(const field of state.form.fields){
+        const value=clean[field.id];
+        if(!hasAnswer(value)){
+          if(field.required&&isFieldVisible(field,clean))return false;
+          continue
+        }
+        if(field.type==="single"&&!field.options.includes(value)||
+           field.type==="multi"&&(!Array.isArray(value)||!value.every(v=>field.options.includes(v)))||
+           ["rating","scale"].includes(field.type)&&(!Number.isInteger(+value)||+value<1||+value>(field.type==="rating"?5:10))||
+           field.type==="checkbox"&&typeof value!=="boolean"||
+           ["text","longtext","date"].includes(field.type)&&typeof value!=="string")return false
+      }
+      return true
+    }
+    function localProject(){
+      return {form:state.form,responses:state.responses,pending:state.pending,deletedResponses:state.deletedResponses}
+    }
+    function restoreInbox(data){
+      state.pending=Array.isArray(data?.pending)?data.pending.filter(r=>r?.id&&r.answers):[];
+      state.deletedResponses=Array.isArray(data?.deletedResponses)?data.deletedResponses.filter(x=>typeof x==="string"):[]
+    }
+    function renderInbox(){
+      const host=document.getElementById("pendingList");
+      host.replaceChildren();
+      document.getElementById("pendingBox").hidden=!state.pending.length||state.sharedOnly;
+      if(state.sharedOnly)return;
+      for(const row of state.pending){
+        const detail=document.createElement("details"),summary=document.createElement("summary");
+        summary.textContent=(row.respondent||"Anonym")+" · "+(row.submittedAt||row.id);
+        detail.append(summary);
+        const fields=[];
+        for(const [key,value] of Object.entries(row.answers)){
+          const label=document.createElement("label"),select=document.createElement("select");
+          const original=Array.isArray(row.schema)?row.schema.find(x=>x?.id===key):null;
+          label.textContent=(original?.label||key)+" · "+JSON.stringify(value);
+          select.add(new Option("Zielfeld auswählen",""));
+          for(const f of state.form.fields)select.add(new Option(f.label,f.id));
+          label.style.display="grid";select.style.maxWidth="100%";label.append(select);detail.append(label);
+          fields.push({select,value})
+        }
+        const action=(title,fn)=>{
+          const b=document.createElement("button");b.type="button";b.textContent=title;b.onclick=fn;b.className="btn-pale";detail.append(b)
+        };
+        action("Original als JSON sichern",()=>downloadBlob("antwort-original.json",JSON.stringify({response:row},null,2),"application/json"));
+        action("Zuordnung übernehmen",async()=>{
+          const answers=Object.create(null);
+          for(const {select,value} of fields){
+            if(!select.value||Object.hasOwn(answers,select.value))return showToast("Jeden Wert genau einem eigenen Feld zuordnen");
+            answers[select.value]=value
+          }
+          const next={...row,schema:schema(state.form),answers};
+          if(!compatible(next))return showToast("Angaben passen nicht. Pflichtfelder, Sichtbarkeit und Antwortoptionen prüfen.");
+          if(!confirm("Diese Zuordnung in die Auswertung übernehmen?"))return;
+          state.pending=state.pending.filter(x=>x.id!==row.id);
+          state.responses.push(next);await persist();renderAll();showToast("Antwort übernommen")
+        });
+        action("Antwort löschen",async()=>{
+          if(!confirm("Unzugeordnete Antwort endgültig löschen?"))return;
+          state.pending=state.pending.filter(x=>x.id!==row.id);state.deletedResponses.push(row.id);await persist();renderAll()
+        });
+        host.append(detail)
+      }
+    }
     async function persist(broadcast = true) {
       if(state.sharedOnly){
         if(broadcast&&state.lastSubmitted){
@@ -767,10 +862,10 @@
         return
       }
       state.form.updatedAt = new Date().toISOString();
-      if(!await dbSet("workspace",{form:state.form,responses:state.responses}))return false;
+      if(!await dbSet("workspace",localProject()))return false;
       document.getElementById("saveStatus").innerHTML = '<span class="dot"></span> Lokal gespeichert';
       if (broadcast) {
-        const payload = { from: nodeId, type: "sync", form: state.form, responses: state.responses };
+        const payload = { from:nodeId,type:"sync",form:state.form,responses:state.responses,deletedResponses:state.deletedResponses };
         if (bc) bc.postMessage({type:"refresh",from:nodeId});
         rtcSend(payload);
       }
@@ -785,15 +880,23 @@
       if (incoming.form && (!state.form || new Date(incoming.form.updatedAt) > new Date(state.form.updatedAt))) {
         state.form = incoming.form;
       }
-      const list = Array.isArray(incoming.responses) ? incoming.responses : (incoming.response ? [incoming.response] : []);
-      const existingIds = new Set(state.responses.map(r => r.id));
-      for (const r of list) {
-        if (r && r.id && r.answers&&r.formId===state.form.id&&!existingIds.has(r.id)) {
-          r.answers=cleanAnswers(r.answers);
-          state.responses.push(r);
-          existingIds.add(r.id);
-          added++;
+      if(incoming.form?.id===state.form.id&&Array.isArray(incoming.deletedResponses)){
+        state.deletedResponses=[...new Set([...state.deletedResponses,...incoming.deletedResponses.filter(x=>typeof x==="string")])];
+        state.responses=state.responses.filter(r=>!state.deletedResponses.includes(r.id));
+        state.pending=state.pending.filter(r=>!state.deletedResponses.includes(r.id))
+      }
+      const list=Array.isArray(incoming.responses)?incoming.responses:incoming.response?[incoming.response]:[];
+      const ids=new Set([...state.deletedResponses,...state.responses.map(r=>r.id),...state.pending.map(r=>r.id)]);
+      for(const r of [...list,...(Array.isArray(incoming.pending)?incoming.pending:[])]){
+        if(!r?.id||!r.answers||ids.has(r.id))continue;
+        if(r.formId!==state.form.id){showToast("Falsches Formular. Originaldatei im zugehörigen Formular öffnen.");continue}
+        ids.add(r.id);
+        if(!compatible(r)){
+          state.pending.push(structuredClone(r));
+          showToast("Andere Formularversion. Original unter Auswertung → Zuordnung prüfen gesichert.");
+          continue
         }
+        state.responses.push(structuredClone(r));added++
       }
       return added;
     }
@@ -804,15 +907,15 @@
         if(ev.data.type==="refresh"){
           const current=await dbGet("workspace");
           if(current?.form&&validForm(current.form)){
-            state.form=current.form;state.responses=current.responses;renderAll()
+            state.form=current.form;state.responses=current.responses;restoreInbox(current);renderAll()
           }
           return
         }
         if (ev.data.type === "sync") {
-          mergeData(ev.data);
-          await dbSet("workspace", { form: state.form, responses: state.responses });
+          if(ev.data.response)mergeData({response:ev.data.response});else return;
+          await dbSet("workspace",localProject());
           renderAll();
-          showToast("Live-Update aus anderem Tab empfangen");
+          showToast(state.pending.length?"Original in der Auswertung prüfen":"Aktualisierung aus anderem Tab empfangen");
         }
       };
     }
@@ -841,16 +944,16 @@
           if(channel!==dc)return;
           if(msg.type==="hello"){
             team=!!msg.team&&msg.formId===state.form.id&&!state.sharedOnly;
-            if(team)rtcSend({from:nodeId,type:"sync",form:state.form,responses:state.responses});
+            if(team)rtcSend({from:nodeId,type:"sync",form:state.form,responses:state.responses,deletedResponses:state.deletedResponses});
             else if(msg.formId!==state.form.id)setRtcUi("Anderes Formular · keine Übertragung",false);
             return
           }
-          if(!team&&(msg.form||msg.responses))return;
+          if(!team&&(msg.form||msg.responses||msg.deletedResponses||msg.pending))return;
           if (!state.sharedOnly&&msg.type === "sync") {
             const added = mergeData(msg);
-            await dbSet("workspace", { form: state.form, responses: state.responses });
+            await dbSet("workspace",localProject());
             renderAll();
-            showToast(added ? ("P2P: " + added + " neue Antwort(en) synchronisiert") : "P2P: Formular synchronisiert");
+            showToast(state.pending.length?"Antwortversion in der Auswertung prüfen":added+" neue Antworten über Direktverbindung");
           }
         } catch {}
       };
@@ -884,7 +987,8 @@
 
     function renderHeader() {
       document.getElementById("topFormTitle").textContent = state.form.title || "Unbenanntes Formular";
-      document.getElementById("respBadge").textContent = state.responses.length ? "(" + state.responses.length + ")" : "";
+      document.getElementById("respBadge").textContent = (state.responses.length?"("+state.responses.length+")":"")+(state.pending.length?" · "+state.pending.length+" prüfen":"");
+      renderInbox();
     }
 
     function renderBuilder() {
@@ -1209,7 +1313,7 @@
       }
       const resp = {
         id: uid(),
-        formId: state.form.id,
+        formId: state.form.id,schema:schema(state.form),
         submittedAt: new Date().toISOString(),
         respondent: document.getElementById("respondentName").value.trim() || "Anonym",
         answers: JSON.parse(JSON.stringify(state.draftAnswers))
@@ -1355,6 +1459,8 @@
 
       wrap.querySelectorAll("[data-del-resp]").forEach(btn => {
         btn.onclick = async () => {
+          if(!confirm("Diese Antwort löschen?"))return;
+          state.deletedResponses.push(btn.dataset.delResp);
           state.responses = state.responses.filter(r => r.id !== btn.dataset.delResp);
           await persist();
           renderHeader();
@@ -1392,6 +1498,8 @@
       const key = document.getElementById("templateSelect").value;
       if (!key) return;
       const t = makeTemplates()[key];
+      if(!confirm("Formular und Antworten durch die Vorlage ersetzen? Bitte zuvor ein Backup sichern."))return;
+      restoreInbox(t);
       state.form = t.form;
       state.responses = t.responses;
       state.selectedFieldId = t.form.fields[0] ? t.form.fields[0].id : null;
@@ -1412,6 +1520,7 @@
     document.getElementById("btnExportCsv2").onclick = exportCsv;
     document.getElementById("btnClearResponses").onclick = async () => {
       if (!confirm("Alle lokal gespeicherten Antworten unwiderruflich löschen?")) return;
+      state.deletedResponses.push(...state.responses.map(r=>r.id));
       state.responses = [];
       await persist();
       renderHeader();
@@ -1433,7 +1542,7 @@
     document.getElementById("btnGenSnapHash").onclick = () => copyHashLink("snapshot", { form: state.form, responses: state.responses });
 
     document.getElementById("btnExportJson").onclick = () => {
-      downloadBlob((state.form.id || "umfragewerk") + "-backup.json", JSON.stringify({ form: state.form, responses: state.responses }, null, 2), "application/json");
+      downloadBlob((state.form.id || "umfragewerk") + "-backup.json", JSON.stringify(localProject(), null, 2), "application/json");
       showToast("JSON-Backup erstellt");
     };
 
@@ -1450,7 +1559,7 @@
         await persist();
         renderAll();
         document.getElementById("ioDialog").close();
-        showToast("Merge abgeschlossen: " + added + " neue Antwort(en) übernommen");
+        showToast(state.pending.length?"Auswertung öffnen und gespeicherte Originale zuordnen":added+" neue Antworten übernommen");
       } catch { showToast("Ungültige JSON-Datei"); }
     };
     document.getElementById("btnDoReplace").onclick = async () => {
@@ -1458,7 +1567,7 @@
         const data = await readUploadedJson();
         if(!validForm(data?.form)||data.responses&&(!Array.isArray(data.responses)||data.responses.some(r=>!r?.answers||r.formId!==data.form.id||!r.id))){showToast("JSON enthält kein gültiges Formular"); return; }
         if(!confirm("Lokales Formular und alle bisherigen Antworten ersetzen?"))return;
-        state.form = data.form;
+        restoreInbox(data);state.form = data.form;
         state.responses = Array.isArray(data.responses) ? data.responses : [];
         state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
         await persist();
@@ -1517,7 +1626,7 @@
           const isSnap = hash.startsWith("#snapshot=");
           const data = await decompressJson(hash.split("=")[1]);
           if (validForm(data?.form)&&(!isSnap||confirm("Lokales Formular durch Snapshot ersetzen?"))) {
-            state.form = data.form;
+            restoreInbox(data);state.form = data.form;
             state.responses = Array.isArray(data.responses) ? data.responses : [];
             state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
             state.sharedOnly = !isSnap;if(!isSnap){state.responses=[];document.getElementById("saveStatus").textContent="Gast · nur in diesem Tab";document.querySelectorAll("nav.tabs,#btnGoAnalytics,#btnIO,#previewLabel").forEach(x=>x.hidden=true)}
@@ -1535,7 +1644,7 @@
       }
       const saved = await dbGet("workspace");
       if (saved && saved.form) {
-        state.form = saved.form;
+        restoreInbox(saved);state.form = saved.form;
         state.responses = Array.isArray(saved.responses) ? saved.responses : [];
       } else {
         const def = makeTemplates().retro;
@@ -1553,7 +1662,12 @@
   (() => {
     const register=(name,description,execute,schema={},readOnlyHint=true)=>{
       const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
-      const props={description,inputSchema,annotations:{readOnlyHint}};
+      const fields={"get_survey_summary": ["fields", "responses"]}[name];
+      const properties=Object.fromEntries(fields.map(key=>[key,
+        ["requested","valid"].includes(key)?{type:"boolean"}:{type:"integer",minimum:0}
+      ]));
+      const outputSchema={type:"object",properties,required:fields,additionalProperties:false};
+      const props={description,inputSchema,outputSchema,annotations:{readOnlyHint}};
       try {
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
@@ -1561,7 +1675,7 @@
         Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
       } catch {console.warn('Werkzeug nicht verfügbar',name)}
     };
-    register('get_survey_summary','Fragen und Abgaben zählen',async(input={})=>{return {fields:state.form.fields.length,responses:state.responses.length}});
+    register('get_survey_summary','Fragen und Abgaben zählen',async(input={})=>{return {fields:state.form?.fields?.length||0,responses:state.responses?.length||0}});
   })();
 
 
