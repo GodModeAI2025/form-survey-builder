@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='dbSet,state,cleanAnswers,compressJson,mergeData,attach:wireDataChannel,persist'
+const hooks='dbSet,state,schema,cleanAnswers,compressJson,mergeData,attach:wireDataChannel,persist'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -90,6 +90,37 @@ async function main(engine){
   }
  }
  await narrow.context().close()
+ const history=await page()
+ await history.evaluate(async()=>{
+  const {state,persist,mergeData,schema}=testApi
+  state.form.fields=[{id:'color',label:'Lieblingsfarbe',type:'text'}]
+  state.responses=[]
+  const record=(id,answers)=>state.responses.push({id,formId:state.form.id,schema:schema(state.form),submittedAt:new Date().toISOString(),answers})
+  record('r1',{color:'Rot'});record('r2',{color:'Blau'})
+  const saved=structuredClone({form:state.form,responses:state.responses})
+  await persist()
+  state.form.fields[0].label='Geburtsort';record('r3',{color:'Probeort'})
+  state.form.fields.unshift({...state.form.fields[0],id:'copy'});record('r4',{copy:'Stadt',color:'Dorf'})
+  state.form.fields.reverse();state.form.fields.shift()
+  state.form.fields.unshift({id:'new',label:'Spitzname',type:'text'})
+  record('r5',{new:'Testname'})
+  state.responses.push({id:'legacy',formId:state.form.id,answers:{color:'Altbestand'}})
+  await persist();mergeData(saved);mergeData(saved);await persist()
+ })
+ await history.reload();await history.waitForFunction(()=>testApi.state.responses.length===6)
+ await history.click('[data-view=analytics]')
+ assert.equal(await history.locator('#reportVersion option').count(),5)
+ assert.match(await history.textContent('#respTableWrap'),/Lieblingsfarbe.*Rot.*Blau/s)
+ await history.selectOption('#reportVersion','4')
+ assert.match(await history.textContent('#respTableWrap'),/Unbekannte Frage.*Altbestand/s)
+ const dl=history.waitForEvent('download');await history.click('#btnExportCsv')
+ const [headers,...rows]=fs.readFileSync(await (await dl).path(),'utf8').split(/\r?\n/).map(x=>x.split(';'))
+ assert.equal(rows.length,6)
+ for(const [value,title] of [['Rot','Lieblingsfarbe'],['Blau','Lieblingsfarbe'],['Probeort','Geburtsort'],['Testname','Spitzname'],['Altbestand','Unbekannte Frage']]){
+  const row=rows.find(r=>r.includes('"'+value+'"'))
+  assert.ok(headers[row.indexOf('"'+value+'"')].includes(title))
+ }
+ await history.context().close()
  const initial=await p.evaluate(()=>testApi.state.responses.length)
  await p.evaluate(()=>{testApi.state.form.fields=[{id:'one',type:'text',required:true,label:'Testfrage'}]})
  await click('[data-view=live]');await p.check('#previewOnly')
@@ -154,7 +185,7 @@ async function main(engine){
   await connect()
   await host.evaluate(()=>link.send('{'))
   await host.waitForTimeout(140)
-  await host.evaluate(async()=>{const {state,persist}=testApi;state.responses.push({id:'new',formId:state.form.id,answers:state.responses[0].answers,submittedAt:new Date().toISOString()});await persist()})
+  await host.evaluate(async()=>{const {state,persist}=testApi;state.responses.push({id:'new',formId:state.form.id,schema:testApi.schema(state.form),answers:state.responses[0].answers,submittedAt:new Date().toISOString()});await persist()})
   await guest.waitForFunction(()=>testApi.state.responses.some(x=>x.id==='new'))
   await host.click('[data-view=analytics]')
   host.removeAllListeners('dialog');host.on('dialog',d=>d.accept())

@@ -306,6 +306,12 @@
       .form-grid .full{grid-column:1/-1}
       .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
     }
+
+    button:disabled{cursor:not-allowed}
+    dialog [role=status].dialog-notice{display:block;position:sticky;top:0;z-index:5;overflow-wrap:anywhere;padding:10px 14px;background:#302651;color:#fff}
+    summary{cursor:pointer;min-height:44px;padding-block:10px}
+    @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
+
   </style>
 </head>
 <body>
@@ -369,7 +375,7 @@
             <strong>Felder (<span id="fieldCount">0</span>)</strong>
             <span style="font-size:12px;color:var(--sub)">Ziehen zum Sortieren</span>
           </div>
-          <div class="field-list" id="fieldList" role="listbox" aria-label="Formularfelder"></div>
+          <div class="field-list" id="fieldList" role="list" aria-label="Formularfelder"></div>
           <hr class="divider">
           <div class="lbl">Neues Feld hinzufügen</div>
           <div class="type-palette" id="typePalette"></div>
@@ -424,6 +430,12 @@
     </section>
 
     <section id="view-analytics" hidden>
+      <div class="card">
+        <label for="reportVersion">Auswertung nach Fragenstand</label>
+        <select id="reportVersion" style="max-width:100%"></select>
+        <p id="versionHelp"></p>
+        <p>Die CSV-Datei enthält alle erhobenen Fassungen in getrennten Spalten. Eingänge zur manuellen Zuordnung sind im JSON-Backup enthalten.</p>
+      </div>
       <section id="pendingBox" class="card" hidden aria-labelledby="pendingTitle">
         <h2 id="pendingTitle">Zuordnung prüfen</h2>
         <p>Diese Antworten passen nicht zur aktuellen Version. Sie bleiben im lokalen Backup und zählen bis zur Klärung nicht mit. Vergleiche die Fragen, sichere das Original und wähle für jeden Wert ein passendes Feld. Bei fehlenden Pflichtangaben bitte einen neuen Link senden.</p>
@@ -453,12 +465,13 @@
 
   <dialog id="collabDialog">
     <div class="dlg-head">
-      <h2>Serverlose Kollaboration (4 Schichten)</h2>
+      <h2>Zusammenarbeiten</h2>
       <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
     </div>
     <div class="dlg-body stack">
       <div class="notice ok">
-        <strong>Schicht 1 — Multi-Tab-Sync (BroadcastChannel):</strong> Aktiv auf Kanal <code class="mono">form-survey-builder-sync</code>.
+        <p>Über den Formularlink dürfen Gäste ihre eigene Antwort abgeben. Bei einer Teamverbindung mit demselben Formular erhalten beide Seiten den Fragebogen und alle erfassten Antworten. Teile die Verbindung nur mit dem vorgesehenen Team.</p>
+        <strong>Abgleich lokaler Tabs</strong> Aktiv auf Kanal <code class="mono">form-survey-builder-sync</code>.
       </div>
       <div class="card" style="box-shadow:none">
         <strong>Schicht 2 — WebRTC DataChannel P2P (Copy/Paste-SDP)</strong>
@@ -468,8 +481,8 @@
           <input id="stunInput" type="text" class="mono" value="stun:stun.l.google.com:19302">
         </div>
         <div class="row" style="margin-bottom:10px">
-          <button type="button" id="btnRtcHost" class="btn-primary">1. Host: Offer erstellen</button>
-          <button type="button" id="btnRtcGuest" class="btn-pale">2. Gast: Answer erzeugen</button>
+          <button type="button" id="btnRtcHost" class="btn-primary">1. Angebot erstellen erstellen</button>
+          <button type="button" id="btnRtcGuest" class="btn-pale">2. Antwort erstellen erzeugen</button>
           <button type="button" id="btnRtcAccept" class="btn-pale">3. Host: Answer übernehmen</button>
         </div>
         <label class="lbl" for="sdpLocal">Eigenes SDP (zum Kopieren)</label>
@@ -504,13 +517,13 @@
       </div>
       <hr class="divider">
       <div>
-        <strong>Schicht 4 — JSON-Import oder Zusammenführen (Merge)</strong>
+        <strong>Schicht 4 — JSON-Import oder Zusammenführen</strong>
         <p style="font-size:13px;color:var(--sub);margin:4px 0 10px">
           <strong>Merge</strong> gleicht Antworten anhand eindeutiger UUIDs ab und fügt fehlende Antworten zerstörungsfrei hinzu.
         </p>
-        <input type="file" id="jsonFileInput" accept=".json,application/json">
+        <input type="file" id="jsonFileInput" aria-label="JSON-Datei auswählen" accept=".json,application/json">
         <div style="display:flex;gap:8px;margin-top:10px">
-          <button type="button" id="btnDoMerge" class="btn-primary">Zusammenführen (Merge)</button>
+          <button type="button" id="btnDoMerge" class="btn-primary">Zusammenführen</button>
           <button type="button" id="btnDoReplace" class="btn-danger">Komplett ersetzen</button>
         </div>
       </div>
@@ -549,6 +562,15 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
     function showToast(msg) {
+      const dialog=document.querySelector("dialog[open]");
+      if(dialog){
+        let box=dialog.querySelector(".dialog-notice");
+        if(!box){
+          box=document.createElement("div");box.className="dialog-notice";box.setAttribute("role","status");dialog.prepend(box)
+        }
+        box.textContent=msg;clearTimeout(box._timer);box._timer=setTimeout(()=>box.remove(),4500)
+      }
+
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
@@ -840,7 +862,7 @@
             if(!select.value||Object.hasOwn(answers,select.value))return showToast("Jeden Wert genau einem eigenen Feld zuordnen");
             answers[select.value]=value
           }
-          const next={...row,schema:schema(state.form),answers};
+          const next={...row,original:{answers:row.answers,schema:row.schema},schema:schema(state.form),answers};
           if(!compatible(next))return showToast("Angaben passen nicht. Pflichtfelder, Sichtbarkeit und Antwortoptionen prüfen.");
           if(!confirm("Diese Zuordnung in die Auswertung übernehmen?"))return;
           state.pending=state.pending.filter(x=>x.id!==row.id);
@@ -891,7 +913,9 @@
         if(!r?.id||!r.answers||ids.has(r.id))continue;
         if(r.formId!==state.form.id){showToast("Falsches Formular. Originaldatei im zugehörigen Formular öffnen.");continue}
         ids.add(r.id);
-        if(!compatible(r)){
+        // Eine Einreichung wird erst nach Prüfung übernommen. Ein
+        // synchronisierter Bestand ist bereits erhoben und bleibt getrennt.
+        if(!Array.isArray(incoming.responses)&&!compatible(r)){
           state.pending.push(structuredClone(r));
           showToast("Andere Formularversion. Original unter Auswertung → Zuordnung prüfen gesichert.");
           continue
@@ -1012,11 +1036,11 @@
           const tLabel = (FIELD_TYPES.find(t => t.type === f.type) || {}).label || f.type;
           const active = f.id === state.selectedFieldId ? " active" : "";
           const condTag = f.condition && f.condition.fieldId ? " · Bedingt" : "";
-          return '<div class="field-item' + active + '" draggable="true" data-id="' + esc(f.id) + '" data-idx="' + idx + '" role="option" aria-selected="' + (f.id === state.selectedFieldId) + '">' +
-            '<div class="field-meta">' +
+          return '<div class="field-item' + active + '" draggable="true" data-id="' + esc(f.id) + '" data-idx="' + idx + '" role="listitem">' +
+            '<button type="button" class="field-meta" style="text-align:left;color:inherit;background:transparent;border:none" aria-pressed="' + (f.id === state.selectedFieldId) + '">' +
               '<div class="field-title">' + (idx + 1) + '. ' + esc(f.label || "Ohne Titel") + (f.required ? ' <span style="color:var(--error)">*</span>' : "") + '</div>' +
               '<span class="field-type-badge">' + esc(tLabel) + condTag + '</span>' +
-            '</div>' +
+            '</button>' +
             '<div class="field-controls">' +
               '<button type="button" class="icon-btn" data-act="up" title="Nach oben"' + (idx === 0 ? " disabled" : "") + '>↑</button>' +
               '<button type="button" class="icon-btn" data-act="down" title="Nach unten"' + (idx === state.form.fields.length - 1 ? " disabled" : "") + '>↓</button>' +
@@ -1084,17 +1108,17 @@
           '<div><div class="lbl">Bedingte Logik (Conditional Logic)</div>' +
             '<p style="font-size:12.5px;color:var(--sub);margin:0 0 8px">Dieses Feld nur anzeigen, wenn ein anderes Feld eine bestimmte Antwort hat:</p>' +
             '<div class="row">' +
-              '<select id="condField"><option value="">Immer anzeigen (keine Bedingung)</option>' +
+              '<select id="condField" aria-label="Bezugsfrage für die Bedingung"><option value="">Immer anzeigen (keine Bedingung)</option>' +
                 otherFields.map(of => '<option value="' + esc(of.id) + '"' + (cond.fieldId === of.id ? " selected" : "") + '>' + esc(of.label) + '</option>').join("") +
               '</select>' +
-              '<select id="condOp">' +
+              '<select id="condOp" aria-label="Vergleich für die Bedingung">' +
                 '<option value="eq"' + (cond.op === "eq" ? " selected" : "") + '>ist gleich</option>' +
                 '<option value="neq"' + (cond.op === "neq" ? " selected" : "") + '>ist ungleich</option>' +
                 '<option value="contains"' + (cond.op === "contains" ? " selected" : "") + '>enthält</option>' +
                 '<option value="lte"' + (cond.op === "lte" ? " selected" : "") + '>kleiner/gleich (&lt;=)</option>' +
                 '<option value="gte"' + (cond.op === "gte" ? " selected" : "") + '>größer/gleich (&gt;=)</option>' +
               '</select>' +
-              '<input id="condVal" type="text" value="' + esc(cond.value || "") + '" placeholder="Vergleichswert (z. B. 3)">' +
+              '<input id="condVal" aria-label="Vergleichswert" type="text" value="' + esc(cond.value || "") + '" placeholder="Vergleichswert (z. B. 3)">' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -1378,15 +1402,43 @@
         '<div style="flex:1;min-width:170px;display:flex;flex-direction:column;gap:5px">' + legend + '</div></div>';
     }
 
+    // Bestehende Antworten behalten den beim Eingang gespeicherten
+    // Fragenstand. Die aktuelle Reihenfolge ist kein Identitätsmerkmal.
+    function editions(){
+      const groups=new Map(),current=JSON.stringify(schema(state.form));
+      for(const row of state.responses){
+        const valid=Array.isArray(row.schema)&&validForm({id:row.formId,fields:row.schema})&&
+          Object.keys(row.answers).every(k=>row.schema.some(f=>f.id===k));
+        const key=valid?JSON.stringify(row.schema):"legacy";
+        if(!groups.has(key))groups.set(key,{key,fields:valid?row.schema:[],rows:[]});
+        const group=groups.get(key);
+        if(!valid)for(const id of Object.keys(row.answers))if(!group.fields.some(f=>f.id===id))
+          group.fields.push({id,label:"Unbekannte Frage · "+id,type:"text"});
+        group.rows.push(row)
+      }
+      if(!groups.size)groups.set(current,{key:current,fields:schema(state.form),rows:[]});
+      return [...groups.values()].map((g,i)=>({...g,name:g.key==="legacy"?"Altbestand ohne Fragetext":"Fassung "+(i+1)+(g.key===current?" · aktuell":" · früher")}))
+    }
+    let reportKey=null;
+    const versions=document.getElementById("reportVersion");
+    versions.onchange=()=>{reportKey=editions()[+versions.value]?.key;renderAnalytics()};
+    function selectedEdition(){
+      const all=editions();return all.find(x=>x.key===reportKey)||all[0]
+    }
     function renderAnalytics() {
-      const resps = state.responses;
-      const ratingFields = state.form.fields.filter(f => f.type === "rating");
+      const current=selectedEdition();
+      versions.replaceChildren(...editions().map((g,i)=>new Option(g.name+" ("+g.rows.length+")",String(i),false,g.key===current.key)));
+      document.getElementById("versionHelp").textContent=current.key==="legacy"?
+        "Originalfragen nicht gesichert. Nur die Feldkennungen sind belegt. Keine Zuordnung zur heutigen Beschriftung.":
+        "Die Auswertung verwendet die Fragen zum Zeitpunkt der Abgabe.";
+      const resps = current.rows;
+      const ratingFields = current.fields.filter(f => f.type === "rating");
       let avgRating = "—";
       if (ratingFields.length && resps.length) {
         const vals = resps.map(r => Number(r.answers[ratingFields[0].id])).filter(n => n > 0);
         if (vals.length) avgRating = (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) + " / 5";
       }
-      const scaleFields = state.form.fields.filter(f => f.type === "scale");
+      const scaleFields = current.fields.filter(f => f.type === "scale");
       let avgScale = "—";
       if (scaleFields.length && resps.length) {
         const vals = resps.map(r => Number(r.answers[scaleFields[0].id])).filter(n => n > 0);
@@ -1395,12 +1447,12 @@
       const lastDate = resps.length ? new Date(resps[0].submittedAt).toLocaleDateString("de-DE") : "—";
 
       document.getElementById("kpiGrid").innerHTML =
-        '<div class="kpi"><div class="k-lbl">Antworten gesamt</div><div class="k-val">' + resps.length + '</div></div>' +
+        '<div class="kpi"><div class="k-lbl">Antworten dieser Fassung</div><div class="k-val">' + resps.length + '</div></div>' +
         '<div class="kpi"><div class="k-lbl">Ø Sterne-Bewertung</div><div class="k-val">' + avgRating + '</div></div>' +
         '<div class="kpi"><div class="k-lbl">Ø Skalenwert</div><div class="k-val">' + avgScale + '</div></div>' +
         '<div class="kpi"><div class="k-lbl">Letzte Antwort</div><div class="k-val" style="font-size:20px;padding-top:6px">' + lastDate + '</div></div>';
 
-      const chartsHtml = state.form.fields.map(f => {
+      const chartsHtml = current.fields.map(f => {
         if (f.type === "single" || f.type === "checkbox") {
           const counts = new Map();
           const keys = f.type === "checkbox" ? ["Ja", "Nein"] : (f.options || []);
@@ -1436,13 +1488,13 @@
 
     function renderRespTable() {
       const q = (document.getElementById("respSearch").value || "").toLowerCase();
-      const filtered = state.responses.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+      const filtered = selectedEdition().rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
       const wrap = document.getElementById("respTableWrap");
       if (!filtered.length) {
         wrap.innerHTML = '<div style="color:var(--sub);padding:16px 0">Keine Antworten vorhanden.</div>';
         return;
       }
-      const cols = state.form.fields;
+      const cols = selectedEdition().fields;
       wrap.innerHTML = '<table><thead><tr><th>Datum</th><th>Person</th>' +
         cols.map(f => '<th>' + esc(f.label) + '</th>').join("") +
         '<th class="no-print"></th></tr></thead><tbody>' +
@@ -1477,16 +1529,18 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     }
     function exportCsv() {
-      const cols = state.form.fields;
-      const escCsv = (s) => '"' + String(s ?? "").replace(/"/g, '""') + '"';
-      const header = ["ID", "Zeitstempel", "Teilnehmende", ...cols.map(f => f.label)].map(escCsv).join(";");
-      const rows = state.responses.map(r => [
-        r.id, r.submittedAt, r.respondent || "Anonym",
-        ...cols.map(f => {
-          const v = r.answers[f.id];
-          return Array.isArray(v) ? v.join(", ") : (typeof v === "boolean" ? (v ? "Ja" : "Nein") : (v ?? ""));
+      const groups=editions();
+      const columns=groups.flatMap((g,i)=>g.fields.map(f=>({index:i,field:f,name:f.label+(groups.length>1?" · "+g.name:"")+" ["+f.id+"]"})));
+      const escCsv=value=>'"'+String(value??"").replaceAll('"','""')+'"';
+      const header=["ID","Zeitstempel","Teilnehmende","Formular-ID","Fragenstand",...columns.map(c=>c.name)].map(escCsv).join(";");
+      const rows=groups.flatMap((g,i)=>g.rows.map(r=>[
+        r.id,r.submittedAt,r.respondent||"Anonym",r.formId,g.name,
+        ...columns.map(c=>{
+          if(c.index!==i)return "";
+          const v=r.answers[c.field.id];
+          return Array.isArray(v)?v.join(", "):typeof v==="boolean"?v?"Ja":"Nein":v
         })
-      ].map(escCsv).join(";"));
+      ].map(escCsv).join(";")));
       downloadBlob((state.form.id || "umfrage") + "-antworten.csv", "\uFEFF" + [header, ...rows].join("\r\n"), "text/csv;charset=utf-8");
       showToast("CSV exportiert");
     }
@@ -1496,12 +1550,12 @@
     document.getElementById("formDescInput").oninput = async (e) => { state.form.description = e.target.value; await persist(); };
     document.getElementById("btnApplyTemplate").onclick = async () => {
       const key = document.getElementById("templateSelect").value;
-      if (!key) return;
+      if (!key)return showToast("Zuerst eine Vorlage auswählen.");
       const t = makeTemplates()[key];
       if(!confirm("Formular und Antworten durch die Vorlage ersetzen? Bitte zuvor ein Backup sichern."))return;
       restoreInbox(t);
       state.form = t.form;
-      state.responses = t.responses;
+      state.responses = t.responses.map(r=>({...r,schema:schema(t.form)}));
       state.selectedFieldId = t.form.fields[0] ? t.form.fields[0].id : null;
       state.draftAnswers = {};
       await persist();
@@ -1649,7 +1703,7 @@
       } else {
         const def = makeTemplates().retro;
         state.form = def.form;
-        state.responses = def.responses;
+        state.responses = def.responses.map(r=>({...r,schema:schema(def.form)}));
         await persist(false);
       }
       state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
@@ -1672,8 +1726,8 @@
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
           : document.modelContext?.registerTool?.({name,...props,execute});
-        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
-      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+        Promise.resolve(registered).catch(()=>showToast("Browser-Werkzeug nicht verfügbar · "+name))
+      } catch {showToast("Browser-Werkzeug nicht verfügbar · "+name)}
     };
     register('get_survey_summary','Fragen und Abgaben zählen',async(input={})=>{return {fields:state.form?.fields?.length||0,responses:state.responses?.length||0}});
   })();
@@ -1687,9 +1741,21 @@
     const prepare = root => {
       for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
         if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
-        else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
+        else if(!el.matches('.field-item')&&!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
       }
     };
+    for(const b of document.querySelectorAll("button[data-file]")){
+      const field=document.getElementById(b.dataset.file);
+      b.onclick=()=>{field.value="";field.click()};
+      field.addEventListener("cancel",()=>b.focus())
+    }
+    const hint=e=>{
+      const b=e.target.closest?.("button[aria-label]:not([title])");
+      if(b&&b.innerText.trim().length<4)b.title=b.getAttribute("aria-label")
+    };
+    document.addEventListener("focusin",hint);
+    document.addEventListener("pointerover",hint);
+    document.addEventListener("close",e=>e.target.querySelector?.(".dialog-notice")?.remove(),true);
     prepare(document);
     new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
     document.addEventListener('keydown',e=>{

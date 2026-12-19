@@ -1,29 +1,21 @@
-# UmfrageWerk — Formular-, Umfrage- & Checklisten-Builder
+# UmfrageWerk
 
-Eine vollständig im Browser laufende, serverlose **Single-File-HTML-Anwendung** zum Erstellen, Teilen und Auswerten von Formularen, Umfragen und Checklisten — ohne Cloud-Zwang, ohne Tracking und ohne externe Abhängigkeiten.
+Nicht mehr sichtbare Antworten entfallen vor der Abgabe. Mehrfachklicks erzeugen keine weitere Antwort. Geteilte Formulare bleiben getrennt vom lokalen Entwurf. Die Sperre gilt pro Abgabe, ohne Identitätsprüfung.
 
-## In einer Minute ausprobieren
-1. `index.html` direkt im Browser öffnen (Doppelklick oder über statisches Hosting wie GitHub Pages).
-2. Die vorinstallierte Beispiel-Umfrage (**„Team-Retrospektive & Arbeitszufriedenheit Q4“**) im **Builder** anpassen oder neue Felder hinzufügen.
-3. Auf **Live-Umfrage** wechseln (Karten-Modus oder klassische Ansicht) und eine Antwort abschicken.
-4. Im Tab **Auswertung** die sofort aktualisierten SVG-Diagramme (Balken- & Donut-Charts) und die Antworttabelle prüfen oder als CSV/JSON exportieren.
+## Bedienung
 
-## Funktionsumfang
-- **Visueller Formular-Builder:** Drag-&-Drop-Sortierung sowie Hoch-/Runter-Tasten, Duplizieren, Pflichtfeld-Option, Hilfetexte.
-- **8 Feldtypen:** Kurztext, Langtext, Einfachauswahl, Mehrfachauswahl, Sterne-Bewertung (1–5), Skala (1–10), Datum und Kontrollkästchen/Checkliste.
-- **Bedingte Logik (Conditional Logic):** Fragen dynamisch nur einblenden, wenn eine vorherige Antwort einer Bedingung entspricht.
-- **Live-Umfrage-Modus:** Wahlweise **Karten-Modus** (Schritt-für-Schritt mit Fortschrittsbalken) oder **klassische Ansicht** (alle Fragen untereinander).
-- **Teilbare Umfrage-Links (`location.hash`):** Komprimiert die komplette Formular-Definition per nativer `CompressionStream('gzip')`-API in den URL-Hash — öffnet bei Empfängern direkt den Ausfüll-Modus, ohne dass Daten über einen Server laufen.
-- **Live-Auswertung:** KPI-Karten, automatisch gerenderte SVG-Balken- und Donut-Diagramme, durchsuchbare Antworttabelle, CSV- und JSON-Export.
-- **4-Schichten-Kollaboration:** Multi-Tab-Sync via `BroadcastChannel`, natives WebRTC DataChannel P2P (Copy/Paste-SDP, optionaler STUN/TURN), URL-Hash-Snapshot und zerstörungsfreier JSON-Merge.
-- **Offline-Persistenz & Druck:** Speicherung in `IndexedDB` (mit `localStorage`-Fallback) sowie saubere `@media print`-Ansicht.
+Die Auswertung gruppiert Antworten nach ursprünglichem Fragenstand und trennt Altbestände ohne belegte Frage. Prüfe neue Eingänge aus abweichenden Formularen vor der Zuordnung. Der Gastlink erlaubt die eigene Abgabe. Eine Teamverbindung zum selben Formular überträgt den Fragenbestand und die erhobenen Antworten. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
-## Abgedeckte Top-100-Business-Kategorien
-- Online-Formular-Builder & Lead-Erfassung
-- Mitarbeiter- & Kundenumfragen (NPS/CSAT)
-- Interaktive Checklisten & Audit-Bögen
-- Veranstaltungs- & Feedback-Formulare
+## Lokal öffnen
 
-## Datenschutz & Lizenz
-Alle Daten verbleiben lokal im Browser (`IndexedDB`). Keine externen Skripte, keine CDNs, kein Referrer (`<meta name="referrer" content="no-referrer">`).  
-Veröffentlicht unter der **MIT-Lizenz** (siehe `LICENSE`).
+Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
+
+## Zusammenarbeit
+
+Lokale Tabs und WebRTC sind getrennte Übertragungswege. Für WebRTC werden Verbindungsdaten manuell mit der Gegenstelle ausgetauscht. Je nach Netz sind ICE-Dienste erforderlich. Inhalte von Freigabelinks und Verbindungsdaten nur an die vorgesehenen Personen weitergeben. Das gemeinsame Website-Hosting bietet keine Isolation nach Unterverzeichnis.
+
+WebMCP wird abhängig von der Browserunterstützung registriert. Die Offline-Funktionen arbeiten auch ohne diese Schnittstelle.
+
+## Prüfung und Lizenz
+
+Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).
