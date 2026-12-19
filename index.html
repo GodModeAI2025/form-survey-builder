@@ -1,0 +1,1449 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f8f8fb">
+  <title>UmfrageWerk — Formular-, Umfrage- &amp; Checklisten-Builder</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23613bd6'/%3E%3Cpath d='M14 16h20M14 24h14M14 32h10' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='33' cy='31' r='5' fill='%23fff'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f8f8fb;
+      --surface: #ffffff;
+      --ink: #221e32;
+      --sub: #666376;
+      --brand: #613bd6;
+      --accent: #6b45e7;
+      --deep: #4a29b7;
+      --pale: #f1edff;
+      --edge: #e5e3eb;
+      --teal: #12624e;
+      --teal-bg: #e8f5f1;
+      --error: #ab2450;
+      --error-bg: #fdecf1;
+      --shadow: 0 6px 20px #2920440a, 0 1px 3px #20134508;
+      --radius: 14px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      font-size: 15px;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--edge);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-weight: 600;
+      font-size: 13.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    button:hover { border-color: var(--brand); color: var(--brand); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn-primary:hover { background: var(--deep); border-color: var(--deep); color: #fff; }
+    .btn-pale { background: var(--pale); color: var(--brand); border-color: transparent; }
+    .btn-pale:hover { background: #e5dcff; color: var(--deep); }
+    .btn-danger { color: var(--error); border-color: #f3cdd8; background: var(--error-bg); }
+    .btn-danger:hover { background: var(--error); color: #fff; border-color: var(--error); }
+    .btn-sm { padding: 5px 9px; font-size: 12.5px; border-radius: 8px; }
+    input[type="text"], input[type="date"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--surface);
+      transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--brand); }
+    textarea { resize: vertical; min-height: 76px; }
+    label.lbl {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--sub);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+    }
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--edge);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--brand); color: #fff;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 16px; line-height: 1.2; }
+    .brand .sub { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+    nav.tabs {
+      display: flex; gap: 4px; background: var(--bg);
+      padding: 4px; border-radius: 12px; border: 1px solid var(--edge);
+    }
+    nav.tabs button { border: none; background: transparent; color: var(--sub); padding: 7px 14px; border-radius: 9px; }
+    nav.tabs button[aria-selected="true"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 4px #221e3214; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: var(--teal-bg); color: var(--teal);
+    }
+    .pill.p2p { background: var(--pale); color: var(--brand); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    main.wrap { max-width: 1240px; margin: 0 auto; padding: 20px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--edge);
+      border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px;
+    }
+    .builder-grid { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+    .field-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .field-item {
+      border: 1px solid var(--edge); border-radius: 11px; padding: 10px 12px;
+      background: var(--surface); cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      transition: border-color .15s, background .15s;
+    }
+    .field-item:hover { border-color: #c5b6f5; }
+    .field-item.active { border-color: var(--brand); background: var(--pale); }
+    .field-item.dragging { opacity: .45; }
+    .field-meta { min-width: 0; flex: 1; }
+    .field-title { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .field-type-badge {
+      display: inline-block; font-size: 11px; font-weight: 700;
+      color: var(--brand); background: var(--pale); padding: 2px 7px; border-radius: 6px; margin-top: 3px;
+    }
+    .field-item.active .field-type-badge { background: #fff; }
+    .field-controls { display: flex; gap: 3px; flex-shrink: 0; }
+    .icon-btn { padding: 4px 7px; font-size: 12px; border-radius: 7px; }
+    .type-palette { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 12px; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 140px; }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .divider { border: 0; border-top: 1px solid var(--edge); margin: 14px 0; }
+    .survey-shell { max-width: 720px; margin: 0 auto; }
+    .progress-bar { height: 8px; background: var(--edge); border-radius: 999px; overflow: hidden; margin: 12px 0 18px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--brand), var(--accent)); transition: width .2s ease; }
+    .q-card { padding: 22px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); margin-bottom: 14px; }
+    .q-num { font-size: 12px; font-weight: 700; color: var(--brand); text-transform: uppercase; letter-spacing: .04em; }
+    .q-label { font-size: 18px; font-weight: 700; margin: 4px 0 6px; }
+    .q-help { font-size: 13.5px; color: var(--sub); margin: 0 0 14px; }
+    .opt-list { display: flex; flex-direction: column; gap: 8px; }
+    .opt-choice {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+      border: 1px solid var(--edge); border-radius: 10px; cursor: pointer;
+    }
+    .opt-choice:hover { border-color: var(--brand); background: #faf8ff; }
+    .opt-choice input { accent-color: var(--brand); width: 17px; height: 17px; }
+    .stars { display: flex; gap: 8px; }
+    .star-btn { width: 44px; height: 44px; justify-content: center; font-size: 20px; border-radius: 11px; }
+    .star-btn.on { background: var(--pale); border-color: var(--brand); color: var(--brand); }
+    .scale-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+    .scale-btn { padding: 10px 0; justify-content: center; font-variant-numeric: tabular-nums; }
+    .scale-btn.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .kpi { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
+    .kpi .k-lbl { font-size: 12px; color: var(--sub); font-weight: 700; text-transform: uppercase; }
+    .kpi .k-val { font-size: 28px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 18px; }
+    .chart-box h3 { margin: 0 0 10px; font-size: 15px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--edge); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; color: var(--sub); background: var(--bg); }
+    tr:hover td { background: #faf9fd; }
+    dialog {
+      border: 1px solid var(--edge); border-radius: 16px; padding: 0;
+      max-width: 660px; width: calc(100% - 28px);
+      box-shadow: 0 24px 60px #221e322e; background: var(--surface); color: var(--ink);
+    }
+    dialog::backdrop { background: rgba(34, 30, 50, 0.42); backdrop-filter: blur(2px); }
+    .dlg-head { padding: 16px 20px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; }
+    .dlg-head h2 { margin: 0; font-size: 17px; }
+    .dlg-body { padding: 18px 20px; max-height: 75vh; overflow-y: auto; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .notice { padding: 10px 13px; border-radius: 10px; background: var(--pale); color: var(--deep); font-size: 13px; }
+    .notice.ok { background: var(--teal-bg); color: var(--teal); }
+    footer.legal {
+      max-width: 1240px; margin: 24px auto 32px; padding: 0 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      color: var(--sub); font-size: 12.5px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: var(--ink); color: #fff;
+      padding: 10px 16px; border-radius: 10px; font-size: 13.5px;
+      box-shadow: 0 10px 28px #221e3238; opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 960px) {
+      .builder-grid, .charts-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .scale-row { grid-template-columns: repeat(5, 1fr); }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    @media print {
+      header.topbar, .no-print, footer.legal, dialog { display: none !important; }
+      body { background: #fff; }
+      main.wrap { max-width: 100%; padding: 0; }
+      .card, .kpi { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M4 6h16M4 12h11M4 18h8"/><circle cx="18" cy="17" r="3"/>
+        </svg>
+      </div>
+      <div>
+        <h1>UmfrageWerk</h1>
+        <div class="sub" id="topFormTitle">Formular- &amp; Umfrage-Builder</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Ansicht">
+      <button type="button" data-view="builder" aria-selected="true">Builder</button>
+      <button type="button" data-view="live" aria-selected="false">Live-Umfrage</button>
+      <button type="button" data-view="analytics" aria-selected="false">Auswertung <span id="respBadge" style="margin-left:4px;font-variant-numeric:tabular-nums"></span></button>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="saveStatus"><span class="dot"></span> Lokal gespeichert</span>
+      <span class="pill p2p" id="p2pStatus" hidden><span class="dot"></span> P2P aktiv</span>
+      <button type="button" id="btnShareLink" class="btn-pale">Umfrage-Link teilen</button>
+      <button type="button" id="btnCollab">Kollaboration</button>
+      <button type="button" id="btnIO">Import / Export</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="view-builder">
+      <div class="card" style="margin-bottom:16px">
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2">
+            <label class="lbl" for="formTitleInput">Titel des Formulars / der Umfrage</label>
+            <input id="formTitleInput" type="text" placeholder="z. B. Team-Feedback Q4">
+          </div>
+          <div style="flex:1">
+            <label class="lbl" for="templateSelect">Vorlage laden</label>
+            <select id="templateSelect">
+              <option value="">— Vorlage wählen —</option>
+              <option value="retro">Team-Retrospektive &amp; Zufriedenheit (Beispiel)</option>
+              <option value="customer">Kundenfeedback &amp; Produktbewertung</option>
+              <option value="checklist">Projekt-Abnahme-Checkliste</option>
+              <option value="empty">Leeres Formular starten</option>
+            </select>
+          </div>
+          <div style="flex:0 0 auto">
+            <button type="button" id="btnApplyTemplate" class="btn-pale">Vorlage anwenden</button>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <label class="lbl" for="formDescInput">Beschreibung / Einleitungstext</label>
+          <textarea id="formDescInput" rows="2" placeholder="Kurze Einleitung für Teilnehmende..."></textarea>
+        </div>
+      </div>
+
+      <div class="builder-grid">
+        <aside class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Felder (<span id="fieldCount">0</span>)</strong>
+            <span style="font-size:12px;color:var(--sub)">Ziehen zum Sortieren</span>
+          </div>
+          <div class="field-list" id="fieldList" role="listbox" aria-label="Formularfelder"></div>
+          <hr class="divider">
+          <div class="lbl">Neues Feld hinzufügen</div>
+          <div class="type-palette" id="typePalette"></div>
+        </aside>
+
+        <section class="card" id="fieldInspector" aria-label="Feld-Eigenschaften">
+          <div style="color:var(--sub);text-align:center;padding:36px 12px">
+            Wähle links ein Feld aus oder füge ein neues Feld hinzu.
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-live" hidden>
+      <div class="survey-shell">
+        <div class="card" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+              <h2 id="liveTitle" style="margin:0 0 6px"></h2>
+              <p id="liveDesc" style="margin:0;color:var(--sub)"></p>
+            </div>
+            <div class="no-print" style="display:flex;gap:6px">
+              <button type="button" id="modeCardBtn" class="btn-sm btn-pale">Karten-Modus</button>
+              <button type="button" id="modeClassicBtn" class="btn-sm">Klassische Ansicht</button>
+            </div>
+          </div>
+          <div id="sharedModeBanner" class="notice" style="margin-top:12px" hidden>
+            Du füllst eine geteilte Umfrage lokal im Browser aus. Nach dem Absenden kannst du deine Antwort speichern oder als JSON zurücksenden.
+          </div>
+          <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="liveProgress" style="width:0%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--sub);flex-wrap:wrap;gap:8px">
+            <span id="liveProgressText"></span>
+            <label style="display:inline-flex;align-items:center;gap:6px">
+              Name/Kürzel (optional):
+              <input type="text" id="respondentName" placeholder="Anonym" style="width:160px;padding:4px 8px;font-size:12.5px">
+            </label>
+          </div>
+        </div>
+
+        <form id="liveForm" novalidate></form>
+        <div id="liveThanks" class="card" hidden style="text-align:center;padding:32px">
+          <h2 style="color:var(--teal);margin-top:0">Vielen Dank für deine Antwort!</h2>
+          <p style="color:var(--sub)">Die Eingabe wurde lokal gespeichert und (falls verbunden) per Live-Sync übertragen.</p>
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px">
+            <button type="button" id="btnAnotherResp" class="btn-primary">Weitere Antwort erfassen</button>
+            <button type="button" id="btnExportLastResp" class="btn-pale">Diese Antwort als JSON herunterladen</button>
+            <button type="button" id="btnGoAnalytics">Zur Auswertung</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-analytics" hidden>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="charts-grid" id="chartsGrid"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <strong>Einzelantworten</strong>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="text" id="respSearch" placeholder="Antworten durchsuchen..." style="width:220px;padding:6px 10px">
+            <button type="button" id="btnExportCsv" class="btn-pale">CSV exportieren</button>
+            <button type="button" id="btnPrint" onclick="window.print()">Drucken / PDF</button>
+            <button type="button" id="btnClearResponses" class="btn-danger btn-sm">Antworten leeren</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="respTableWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="legal">
+    <div>UmfrageWerk · 100 % lokal im Browser (IndexedDB) · Keine externen Server oder Tracker</div>
+    <div><button type="button" class="btn-sm" id="btnPrivacy">Datenschutz &amp; Lizenz (MIT)</button></div>
+  </footer>
+
+  <dialog id="collabDialog">
+    <div class="dlg-head">
+      <h2>Serverlose Kollaboration (4 Schichten)</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack">
+      <div class="notice ok">
+        <strong>Schicht 1 — Multi-Tab-Sync (BroadcastChannel):</strong> Aktiv auf Kanal <code class="mono">form-survey-builder-sync</code>.
+      </div>
+      <div class="card" style="box-shadow:none">
+        <strong>Schicht 2 — WebRTC DataChannel P2P (Copy/Paste-SDP)</strong>
+        <p style="font-size:13px;color:var(--sub);margin:6px 0 10px">Verbinde zwei Browser direkt ohne Signaling-Server, um Formulare &amp; Antworten live zu synchronisieren.</p>
+        <div style="margin-bottom:8px">
+          <label class="lbl" for="stunInput">STUN/TURN-Server (optional, kommagetrennt)</label>
+          <input id="stunInput" type="text" class="mono" value="stun:stun.l.google.com:19302">
+        </div>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" id="btnRtcHost" class="btn-primary">1. Host: Offer erstellen</button>
+          <button type="button" id="btnRtcGuest" class="btn-pale">2. Gast: Answer erzeugen</button>
+          <button type="button" id="btnRtcAccept" class="btn-pale">3. Host: Answer übernehmen</button>
+        </div>
+        <label class="lbl" for="sdpLocal">Eigenes SDP (zum Kopieren)</label>
+        <textarea id="sdpLocal" class="mono" rows="3" readonly placeholder="Erzeugtes Offer oder Answer erscheint hier..."></textarea>
+        <label class="lbl" for="sdpRemote" style="margin-top:8px">Fremdes SDP (hier einfügen)</label>
+        <textarea id="sdpRemote" class="mono" rows="3" placeholder="SDP der Gegenstelle hier einfügen..."></textarea>
+        <div id="rtcStatusText" style="font-size:12.5px;color:var(--sub);margin-top:6px">Status: Nicht verbunden</div>
+      </div>
+      <div class="card" style="box-shadow:none">
+        <strong>Schicht 3 — Komprimierter URL-Hash-Link (gzip)</strong>
+        <p style="font-size:13px;color:var(--sub);margin:6px 0 10px">URL-Fragmente verlassen den Browser nie. Ideal zum Verteilen einer Umfrage per Chat oder E-Mail.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="btnGenFormHash" class="btn-primary">Umfrage-Ausfüll-Link kopieren (#form=)</button>
+          <button type="button" id="btnGenSnapHash" class="btn-pale">Komplett-Snapshot-Link kopieren (#snapshot=)</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="ioDialog">
+    <div class="dlg-head">
+      <h2>Import, Export &amp; Zerstörungsfreier Merge</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack">
+      <div>
+        <strong>Export</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" id="btnExportJson" class="btn-primary">Vollbackup als JSON (.json)</button>
+          <button type="button" id="btnExportCsv2" class="btn-pale">Antworten als CSV (.csv)</button>
+        </div>
+      </div>
+      <hr class="divider">
+      <div>
+        <strong>Schicht 4 — JSON-Import oder Zusammenführen (Merge)</strong>
+        <p style="font-size:13px;color:var(--sub);margin:4px 0 10px">
+          <strong>Merge</strong> gleicht Antworten anhand eindeutiger UUIDs ab und fügt fehlende Antworten zerstörungsfrei hinzu.
+        </p>
+        <input type="file" id="jsonFileInput" accept=".json,application/json">
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button type="button" id="btnDoMerge" class="btn-primary">Zusammenführen (Merge)</button>
+          <button type="button" id="btnDoReplace" class="btn-danger">Komplett ersetzen</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="privacyDialog">
+    <div class="dlg-head">
+      <h2>Datenschutz &amp; MIT-Lizenz</h2>
+      <button type="button" class="btn-sm" onclick="this.closest('dialog').close()">Schließen</button>
+    </div>
+    <div class="dlg-body stack" style="font-size:13.5px">
+      <p><strong>Local-First:</strong> Alle Formulare und Antworten werden ausschließlich lokal in deinem Browser (IndexedDB / localStorage) gespeichert. Keine externen Skripte, Schriftarten oder Tracker.</p>
+      <p><strong>Lizenz:</strong> MIT License — Copyright (c) 2026. 100 % eigenständiger Vanilla-HTML/CSS/JS-Code ohne Drittbibliotheken.</p>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const FIELD_TYPES = [
+      { type: "text", label: "Kurztext" },
+      { type: "longtext", label: "Langtext" },
+      { type: "single", label: "Einfachauswahl" },
+      { type: "multi", label: "Mehrfachauswahl" },
+      { type: "rating", label: "Sterne (1–5)" },
+      { type: "scale", label: "Skala (1–10)" },
+      { type: "date", label: "Datum" },
+      { type: "checkbox", label: "Checkliste / Ja-Nein" }
+    ];
+    const CHART_COLORS = ["#613bd6", "#12624e", "#6b45e7", "#d97706", "#ab2450", "#0284c7", "#4a29b7", "#666376"];
+    const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    const DB_NAME = "umfragewerk-db";
+    const STORE_NAME = "kv";
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) return reject(new Error("no-idb"));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function dbGet(key) {
+      try {
+        const db = await openDB();
+        return await new Promise((res, rej) => {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const req = tx.objectStore(STORE_NAME).get(key);
+          req.onsuccess = () => res(req.result);
+          req.onerror = () => rej(req.error);
+        });
+      } catch {
+        try { return JSON.parse(localStorage.getItem(DB_NAME + ":" + key) || "null"); } catch { return null; }
+      }
+    }
+    async function dbSet(key, val) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(val, key);
+          tx.oncomplete = res;
+          tx.onerror = () => rej(tx.error);
+        });
+      } catch {
+        try { localStorage.setItem(DB_NAME + ":" + key, JSON.stringify(val)); } catch {}
+      }
+    }
+
+    function makeTemplates() {
+      const f1 = "f-sat", f2 = "f-low", f3 = "f-focus", f4 = "f-tools", f5 = "f-nps", f6 = "f-date", f7 = "f-check";
+      return {
+        retro: {
+          form: {
+            id: "form-retro-q4",
+            title: "Team-Retrospektive & Arbeitszufriedenheit Q4",
+            description: "Kurzer Stimmungs-Check für unser letztes Quartal. Alle Angaben werden lokal ausgewertet und helfen bei der Planung für Q1.",
+            updatedAt: new Date().toISOString(),
+            fields: [
+              { id: f1, type: "rating", label: "Wie zufrieden bist du insgesamt mit dem letzten Quartal?", help: "1 = sehr unzufrieden, 5 = sehr zufrieden", required: true },
+              { id: f2, type: "longtext", label: "Was hat dich konkret gebremst? (Bedingtes Feld)", help: "Wird nur eingeblendet, wenn die Bewertung 1, 2 oder 3 Sterne beträgt.", required: false, condition: { fieldId: f1, op: "lte", value: "3" } },
+              { id: f3, type: "single", label: "Welcher Arbeitsmodus funktioniert für dich am besten?", help: "", required: true, options: ["Hybrid (2–3 Tage Büro)", "Überwiegend mobil", "Überwiegend vor Ort", "Flexibel je Sprint"] },
+              { id: f4, type: "multi", label: "Wo sollten wir in Q1 zuerst investieren?", help: "Mehrfachauswahl möglich", required: true, options: ["Automatisierung & KI-Workflows", "Bessere Dokumentation", "Weniger Meetings", "Weiterbildung & Workshops", "Kundenkontakt"] },
+              { id: f5, type: "scale", label: "Wie wahrscheinlich würdest du unser Team weiterempfehlen?", help: "1 = unwahrscheinlich, 10 = auf jeden Fall", required: true },
+              { id: f6, type: "date", label: "Wunschtermin für den gemeinsamen Q1-Kickoff", help: "", required: false },
+              { id: f7, type: "checkbox", label: "Ich möchte aktiv ein Thema im nächsten Workshop vorstellen.", help: "Optional — wir melden uns dann direkt bei dir.", required: false }
+            ]
+          },
+          responses: [
+            { id: "r-1", formId: "form-retro-q4", submittedAt: "2026-12-14T09:15:00Z", respondent: "Lena M.", answers: { [f1]: 5, [f3]: "Hybrid (2–3 Tage Büro)", [f4]: ["Automatisierung & KI-Workflows", "Weniger Meetings"], [f5]: 9, [f6]: "2027-01-14", [f7]: true } },
+            { id: "r-2", formId: "form-retro-q4", submittedAt: "2026-12-14T11:30:00Z", respondent: "Tobias K.", answers: { [f1]: 4, [f3]: "Überwiegend mobil", [f4]: ["Weniger Meetings", "Bessere Dokumentation"], [f5]: 8, [f6]: "2027-01-15", [f7]: false } },
+            { id: "r-3", formId: "form-retro-q4", submittedAt: "2026-12-15T08:42:00Z", respondent: "Anonym", answers: { [f1]: 3, [f2]: "Zu viele parallele Abstimmungen in KW 48.", [f3]: "Flexibel je Sprint", [f4]: ["Weniger Meetings", "Weiterbildung & Workshops"], [f5]: 7, [f6]: "2027-01-14", [f7]: false } },
+            { id: "r-4", formId: "form-retro-q4", submittedAt: "2026-12-16T14:20:00Z", respondent: "Miriam S.", answers: { [f1]: 5, [f3]: "Hybrid (2–3 Tage Büro)", [f4]: ["Automatisierung & KI-Workflows", "Kundenkontakt"], [f5]: 10, [f6]: "2027-01-18", [f7]: true } },
+            { id: "r-5", formId: "form-retro-q4", submittedAt: "2026-12-17T10:05:00Z", respondent: "Jan P.", answers: { [f1]: 4, [f3]: "Hybrid (2–3 Tage Büro)", [f4]: ["Automatisierung & KI-Workflows", "Bessere Dokumentation"], [f5]: 9, [f6]: "2027-01-15", [f7]: false } },
+            { id: "r-6", formId: "form-retro-q4", submittedAt: "2026-12-18T16:12:00Z", respondent: "Sandra W.", answers: { [f1]: 2, [f2]: "Unklare Prioritäten bei kurzfristigen Kundenanfragen.", [f3]: "Überwiegend vor Ort", [f4]: ["Bessere Dokumentation", "Kundenkontakt"], [f5]: 6, [f6]: "2027-01-18", [f7]: true } }
+          ]
+        },
+        customer: {
+          form: {
+            id: "form-customer",
+            title: "Kundenfeedback & Produktbewertung",
+            description: "Hilf uns, unser Angebot noch besser auf deinen Arbeitsalltag abzustimmen.",
+            updatedAt: new Date().toISOString(),
+            fields: [
+              { id: "c1", type: "rating", label: "Wie bewertest du unsere Zusammenarbeit?", help: "", required: true },
+              { id: "c2", type: "single", label: "Wie häufig nutzt du unsere Lösung?", help: "", required: true, options: ["Täglich", "Mehrmals pro Woche", "Wöchentlich", "Seltener"] },
+              { id: "c3", type: "scale", label: "Weiterempfehlungswahrscheinlichkeit (1–10)", help: "", required: true },
+              { id: "c4", type: "longtext", label: "Welche Funktion wünschst du dir als Nächstes?", help: "", required: false }
+            ]
+          },
+          responses: []
+        },
+        checklist: {
+          form: {
+            id: "form-checklist",
+            title: "Projekt-Abnahme-Checkliste (Go-Live)",
+            description: "Standardisierte Qualitätsprüfung vor Produktivsetzung.",
+            updatedAt: new Date().toISOString(),
+            fields: [
+              { id: "k1", type: "text", label: "Projektname & Release-Version", help: "z. B. Kundenportal v2.4", required: true },
+              { id: "k2", type: "date", label: "Abnahmedatum", help: "", required: true },
+              { id: "k3", type: "checkbox", label: "Datenschutz- & Sicherheitsprüfung abgeschlossen", help: "", required: true },
+              { id: "k4", type: "checkbox", label: "Backup- & Rollback-Plan erfolgreich getestet", help: "", required: true },
+              { id: "k5", type: "checkbox", label: "Dokumentation & Schulungsunterlagen aktualisiert", help: "", required: false },
+              { id: "k6", type: "longtext", label: "Offene Restpunkte / Auflagen", help: "", required: false }
+            ]
+          },
+          responses: []
+        },
+        empty: {
+          form: {
+            id: "form-" + uid().slice(0, 8),
+            title: "Neues Formular",
+            description: "",
+            updatedAt: new Date().toISOString(),
+            fields: [{ id: uid(), type: "text", label: "Erste Frage", help: "", required: false }]
+          },
+          responses: []
+        }
+      };
+    }
+
+    let state = {
+      form: null,
+      responses: [],
+      selectedFieldId: null,
+      view: "builder",
+      liveMode: "card",
+      cardIndex: 0,
+      draftAnswers: {},
+      sharedOnly: false,
+      lastSubmitted: null
+    };
+
+    const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("form-survey-builder-sync") : null;
+    const nodeId = uid();
+
+    function toBase64Url(bytes) {
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function fromBase64Url(str) {
+      const pad = str.length % 4 === 0 ? "" : "=".repeat(4 - (str.length % 4));
+      const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/") + pad);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    async function compressJson(obj) {
+      const raw = new TextEncoder().encode(JSON.stringify(obj));
+      if (typeof CompressionStream !== "undefined") {
+        const cs = new CompressionStream("gzip");
+        const w = cs.writable.getWriter();
+        w.write(raw);
+        w.close();
+        const buf = await new Response(cs.readable).arrayBuffer();
+        return "z." + toBase64Url(new Uint8Array(buf));
+      }
+      return "p." + toBase64Url(raw);
+    }
+    async function decompressJson(str) {
+      const prefix = str.slice(0, 2);
+      const bytes = fromBase64Url(str.slice(2));
+      if (prefix === "z." && typeof DecompressionStream !== "undefined") {
+        const ds = new DecompressionStream("gzip");
+        const w = ds.writable.getWriter();
+        w.write(bytes);
+        w.close();
+        const buf = await new Response(ds.readable).arrayBuffer();
+        return JSON.parse(new TextDecoder().decode(buf));
+      }
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function isFieldVisible(field, answers) {
+      if (!field.condition || !field.condition.fieldId) return true;
+      const val = answers[field.condition.fieldId];
+      const target = field.condition.value ?? "";
+      const op = field.condition.op || "eq";
+      if (val === undefined || val === null || val === "") return false;
+      if (Array.isArray(val)) {
+        if (op === "eq" || op === "contains") return val.includes(target);
+        if (op === "neq") return !val.includes(target);
+        return false;
+      }
+      const numVal = Number(val), numTarget = Number(target);
+      if (op === "eq") return String(val) === String(target);
+      if (op === "neq") return String(val) !== String(target);
+      if (op === "contains") return String(val).toLowerCase().includes(String(target).toLowerCase());
+      if (op === "lte") return !Number.isNaN(numVal) && !Number.isNaN(numTarget) && numVal <= numTarget;
+      if (op === "gte") return !Number.isNaN(numVal) && !Number.isNaN(numTarget) && numVal >= numTarget;
+      return true;
+    }
+
+    async function persist(broadcast = true) {
+      state.form.updatedAt = new Date().toISOString();
+      await dbSet("workspace", { form: state.form, responses: state.responses });
+      document.getElementById("saveStatus").innerHTML = '<span class="dot"></span> Lokal gespeichert';
+      if (broadcast) {
+        const payload = { from: nodeId, type: "sync", form: state.form, responses: state.responses };
+        if (bc) bc.postMessage(payload);
+        rtcSend(payload);
+      }
+    }
+
+    function mergeData(incoming) {
+      let added = 0;
+      if (incoming.form && (!state.form || new Date(incoming.form.updatedAt) > new Date(state.form.updatedAt))) {
+        state.form = incoming.form;
+      }
+      const list = Array.isArray(incoming.responses) ? incoming.responses : (incoming.response ? [incoming.response] : []);
+      const existingIds = new Set(state.responses.map(r => r.id));
+      for (const r of list) {
+        if (r && r.id && !existingIds.has(r.id)) {
+          state.responses.push(r);
+          existingIds.add(r.id);
+          added++;
+        }
+      }
+      return added;
+    }
+
+    if (bc) {
+      bc.onmessage = async (ev) => {
+        if (!ev.data || ev.data.from === nodeId) return;
+        if (ev.data.type === "sync") {
+          mergeData(ev.data);
+          await dbSet("workspace", { form: state.form, responses: state.responses });
+          renderAll();
+          showToast("Live-Update aus anderem Tab empfangen");
+        }
+      };
+    }
+
+    let pc = null, dc = null;
+    function getIceServers() {
+      const raw = document.getElementById("stunInput").value.trim();
+      if (!raw) return [];
+      return raw.split(",").map(u => ({ urls: u.trim() })).filter(x => x.urls);
+    }
+    function setRtcUi(text, connected) {
+      document.getElementById("rtcStatusText").textContent = "Status: " + text;
+      document.getElementById("p2pStatus").hidden = !connected;
+    }
+    function wireDataChannel(channel) {
+      dc = channel;
+      dc.onopen = () => {
+        setRtcUi("Verbunden (WebRTC DataChannel aktiv)", true);
+        showToast("P2P-Verbindung hergestellt");
+        rtcSend({ from: nodeId, type: "sync", form: state.form, responses: state.responses });
+      };
+      dc.onclose = () => setRtcUi("Verbindung getrennt", false);
+      dc.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "sync") {
+            const added = mergeData(msg);
+            await dbSet("workspace", { form: state.form, responses: state.responses });
+            renderAll();
+            showToast(added ? ("P2P: " + added + " neue Antwort(en) synchronisiert") : "P2P: Formular synchronisiert");
+          }
+        } catch {}
+      };
+    }
+    function rtcSend(obj) {
+      if (dc && dc.readyState === "open") {
+        try { dc.send(JSON.stringify(obj)); } catch {}
+      }
+    }
+    function waitIceGathering(conn) {
+      return new Promise(resolve => {
+        if (conn.iceGatheringState === "complete") return resolve();
+        const check = () => { if (conn.iceGatheringState === "complete") { conn.removeEventListener("icegatheringstatechange", check); resolve(); } };
+        conn.addEventListener("icegatheringstatechange", check);
+        setTimeout(resolve, 2500);
+      });
+    }
+
+    function switchView(v) {
+      state.view = v;
+      ["builder", "live", "analytics"].forEach(k => {
+        document.getElementById("view-" + k).hidden = (k !== v);
+        const btn = document.querySelector('nav.tabs button[data-view="' + k + '"]');
+        if (btn) btn.setAttribute("aria-selected", String(k === v));
+      });
+      if (v === "builder") renderBuilder();
+      if (v === "live") renderLiveSurvey();
+      if (v === "analytics") renderAnalytics();
+    }
+
+    function renderHeader() {
+      document.getElementById("topFormTitle").textContent = state.form.title || "Unbenanntes Formular";
+      document.getElementById("respBadge").textContent = state.responses.length ? "(" + state.responses.length + ")" : "";
+    }
+
+    function renderBuilder() {
+      document.getElementById("formTitleInput").value = state.form.title || "";
+      document.getElementById("formDescInput").value = state.form.description || "";
+      document.getElementById("fieldCount").textContent = String(state.form.fields.length);
+
+      const palette = document.getElementById("typePalette");
+      palette.innerHTML = FIELD_TYPES.map(t =>
+        '<button type="button" class="btn-sm" data-add-type="' + t.type + '">+ ' + esc(t.label) + '</button>'
+      ).join("");
+      palette.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => addField(btn.dataset.addType);
+      });
+
+      const list = document.getElementById("fieldList");
+      if (!state.form.fields.length) {
+        list.innerHTML = '<div style="color:var(--sub);font-size:13px;padding:12px 0">Noch keine Felder. Füge unten ein Feld hinzu.</div>';
+      } else {
+        list.innerHTML = state.form.fields.map((f, idx) => {
+          const tLabel = (FIELD_TYPES.find(t => t.type === f.type) || {}).label || f.type;
+          const active = f.id === state.selectedFieldId ? " active" : "";
+          const condTag = f.condition && f.condition.fieldId ? " · Bedingt" : "";
+          return '<div class="field-item' + active + '" draggable="true" data-id="' + esc(f.id) + '" data-idx="' + idx + '" role="option" aria-selected="' + (f.id === state.selectedFieldId) + '">' +
+            '<div class="field-meta">' +
+              '<div class="field-title">' + (idx + 1) + '. ' + esc(f.label || "Ohne Titel") + (f.required ? ' <span style="color:var(--error)">*</span>' : "") + '</div>' +
+              '<span class="field-type-badge">' + esc(tLabel) + condTag + '</span>' +
+            '</div>' +
+            '<div class="field-controls">' +
+              '<button type="button" class="icon-btn" data-act="up" title="Nach oben"' + (idx === 0 ? " disabled" : "") + '>↑</button>' +
+              '<button type="button" class="icon-btn" data-act="down" title="Nach unten"' + (idx === state.form.fields.length - 1 ? " disabled" : "") + '>↓</button>' +
+              '<button type="button" class="icon-btn" data-act="dup" title="Duplizieren">⧉</button>' +
+              '<button type="button" class="icon-btn" data-act="del" title="Löschen" style="color:var(--error)">✕</button>' +
+            '</div></div>';
+        }).join("");
+
+        let dragIdx = null;
+        list.querySelectorAll(".field-item").forEach(el => {
+          const id = el.dataset.id;
+          const idx = Number(el.dataset.idx);
+          el.onclick = (e) => {
+            const actBtn = e.target.closest("button[data-act]");
+            if (actBtn) { e.stopPropagation(); handleFieldAction(actBtn.dataset.act, idx); return; }
+            state.selectedFieldId = id;
+            renderBuilder();
+          };
+          el.ondragstart = () => { dragIdx = idx; el.classList.add("dragging"); };
+          el.ondragend = () => el.classList.remove("dragging");
+          el.ondragover = (e) => e.preventDefault();
+          el.ondrop = async (e) => {
+            e.preventDefault();
+            if (dragIdx === null || dragIdx === idx) return;
+            const [moved] = state.form.fields.splice(dragIdx, 1);
+            state.form.fields.splice(idx, 0, moved);
+            await persist();
+            renderBuilder();
+          };
+        });
+      }
+      renderInspector();
+    }
+
+    function renderInspector() {
+      const box = document.getElementById("fieldInspector");
+      const field = state.form.fields.find(f => f.id === state.selectedFieldId);
+      if (!field) {
+        box.innerHTML = '<div style="color:var(--sub);text-align:center;padding:36px 12px">Wähle links ein Feld aus, um Titel, Optionen oder bedingte Logik zu bearbeiten.</div>';
+        return;
+      }
+      const otherFields = state.form.fields.filter(f => f.id !== field.id);
+      const hasOptions = field.type === "single" || field.type === "multi";
+      const cond = field.condition || { fieldId: "", op: "eq", value: "" };
+
+      box.innerHTML =
+        '<div class="stack">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center">' +
+            '<strong>Feld bearbeiten</strong>' +
+            '<span class="field-type-badge">' + esc((FIELD_TYPES.find(t => t.type === field.type) || {}).label || field.type) + '</span>' +
+          '</div>' +
+          '<div><label class="lbl" for="insLabel">Fragetext / Beschriftung</label><input id="insLabel" type="text" value="' + esc(field.label) + '"></div>' +
+          '<div><label class="lbl" for="insHelp">Hilfetext (optional)</label><input id="insHelp" type="text" value="' + esc(field.help || "") + '" placeholder="Zusätzliche Erklärung für Teilnehmende"></div>' +
+          '<div class="row">' +
+            '<div><label class="lbl" for="insType">Feldtyp</label><select id="insType">' +
+              FIELD_TYPES.map(t => '<option value="' + t.type + '"' + (t.type === field.type ? " selected" : "") + '>' + esc(t.label) + '</option>').join("") +
+            '</select></div>' +
+            '<div style="padding-top:20px"><label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600">' +
+              '<input id="insReq" type="checkbox"' + (field.required ? " checked" : "") + ' style="width:17px;height:17px;accent-color:var(--brand)"> Pflichtfeld</label></div>' +
+          '</div>' +
+          (hasOptions ? '<div><label class="lbl" for="insOpts">Antwortoptionen (eine Option pro Zeile)</label><textarea id="insOpts" rows="4">' + esc((field.options || []).join("\n")) + '</textarea></div>' : "") +
+          '<hr class="divider">' +
+          '<div><div class="lbl">Bedingte Logik (Conditional Logic)</div>' +
+            '<p style="font-size:12.5px;color:var(--sub);margin:0 0 8px">Dieses Feld nur anzeigen, wenn ein anderes Feld eine bestimmte Antwort hat:</p>' +
+            '<div class="row">' +
+              '<select id="condField"><option value="">Immer anzeigen (keine Bedingung)</option>' +
+                otherFields.map(of => '<option value="' + esc(of.id) + '"' + (cond.fieldId === of.id ? " selected" : "") + '>' + esc(of.label) + '</option>').join("") +
+              '</select>' +
+              '<select id="condOp">' +
+                '<option value="eq"' + (cond.op === "eq" ? " selected" : "") + '>ist gleich</option>' +
+                '<option value="neq"' + (cond.op === "neq" ? " selected" : "") + '>ist ungleich</option>' +
+                '<option value="contains"' + (cond.op === "contains" ? " selected" : "") + '>enthält</option>' +
+                '<option value="lte"' + (cond.op === "lte" ? " selected" : "") + '>kleiner/gleich (&lt;=)</option>' +
+                '<option value="gte"' + (cond.op === "gte" ? " selected" : "") + '>größer/gleich (&gt;=)</option>' +
+              '</select>' +
+              '<input id="condVal" type="text" value="' + esc(cond.value || "") + '" placeholder="Vergleichswert (z. B. 3)">' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      const updateField = async () => {
+        field.label = document.getElementById("insLabel").value;
+        field.help = document.getElementById("insHelp").value;
+        field.type = document.getElementById("insType").value;
+        field.required = document.getElementById("insReq").checked;
+        if (field.type === "single" || field.type === "multi") {
+          const optEl = document.getElementById("insOpts");
+          field.options = optEl ? optEl.value.split("\n").map(s => s.trim()).filter(Boolean) : (field.options && field.options.length ? field.options : ["Option 1", "Option 2"]);
+        }
+        const cf = document.getElementById("condField").value;
+        field.condition = cf ? { fieldId: cf, op: document.getElementById("condOp").value, value: document.getElementById("condVal").value.trim() } : null;
+        await persist();
+        renderHeader();
+        const item = document.querySelector('.field-item[data-id="' + field.id + '"] .field-title');
+        if (item) {
+          const idx = state.form.fields.findIndex(x => x.id === field.id);
+          item.innerHTML = (idx + 1) + ". " + esc(field.label || "Ohne Titel") + (field.required ? ' <span style="color:var(--error)">*</span>' : "");
+        }
+      };
+
+      ["insLabel", "insHelp", "insReq", "condField", "condOp", "condVal"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.oninput = el.onchange = updateField;
+      });
+      const insOpts = document.getElementById("insOpts");
+      if (insOpts) insOpts.oninput = updateField;
+      document.getElementById("insType").onchange = async () => { await updateField(); renderBuilder(); };
+    }
+
+    async function addField(type) {
+      const f = {
+        id: uid(),
+        type,
+        label: "Neue Frage (" + ((FIELD_TYPES.find(t => t.type === type) || {}).label || type) + ")",
+        help: "",
+        required: false,
+        options: (type === "single" || type === "multi") ? ["Option A", "Option B", "Option C"] : undefined
+      };
+      state.form.fields.push(f);
+      state.selectedFieldId = f.id;
+      await persist();
+      renderBuilder();
+    }
+
+    async function handleFieldAction(act, idx) {
+      const arr = state.form.fields;
+      if (act === "up" && idx > 0) [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+      if (act === "down" && idx < arr.length - 1) [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]];
+      if (act === "dup") {
+        const clone = JSON.parse(JSON.stringify(arr[idx]));
+        clone.id = uid();
+        clone.label += " (Kopie)";
+        arr.splice(idx + 1, 0, clone);
+        state.selectedFieldId = clone.id;
+      }
+      if (act === "del") {
+        const [removed] = arr.splice(idx, 1);
+        if (state.selectedFieldId === removed.id) state.selectedFieldId = arr[0] ? arr[0].id : null;
+      }
+      await persist();
+      renderBuilder();
+    }
+
+    function renderFieldControl(f, val) {
+      if (f.type === "text") return '<input type="text" data-fid="' + esc(f.id) + '" value="' + esc(val || "") + '" placeholder="Deine Antwort...">';
+      if (f.type === "longtext") return '<textarea data-fid="' + esc(f.id) + '" rows="3" placeholder="Ausführliche Antwort...">' + esc(val || "") + '</textarea>';
+      if (f.type === "date") return '<input type="date" data-fid="' + esc(f.id) + '" value="' + esc(val || "") + '">';
+      if (f.type === "checkbox") return '<label class="opt-choice"><input type="checkbox" data-fid="' + esc(f.id) + '"' + (val ? " checked" : "") + '><span>Ja, trifft zu / erledigt</span></label>';
+      if (f.type === "single") {
+        return '<div class="opt-list">' + (f.options || []).map(o =>
+          '<label class="opt-choice"><input type="radio" name="r_' + esc(f.id) + '" data-fid="' + esc(f.id) + '" value="' + esc(o) + '"' + (val === o ? " checked" : "") + '><span>' + esc(o) + '</span></label>'
+        ).join("") + '</div>';
+      }
+      if (f.type === "multi") {
+        const cur = Array.isArray(val) ? val : [];
+        return '<div class="opt-list">' + (f.options || []).map(o =>
+          '<label class="opt-choice"><input type="checkbox" data-multi="' + esc(f.id) + '" value="' + esc(o) + '"' + (cur.includes(o) ? " checked" : "") + '><span>' + esc(o) + '</span></label>'
+        ).join("") + '</div>';
+      }
+      if (f.type === "rating") {
+        const cur = Number(val) || 0;
+        return '<div class="stars">' + [1,2,3,4,5].map(n =>
+          '<button type="button" class="star-btn' + (n <= cur ? " on" : "") + '" data-rate="' + esc(f.id) + '" data-val="' + n + '" aria-label="' + n + ' Sterne">★</button>'
+        ).join("") + '</div>';
+      }
+      if (f.type === "scale") {
+        const cur = Number(val) || 0;
+        return '<div class="scale-row">' + [1,2,3,4,5,6,7,8,9,10].map(n =>
+          '<button type="button" class="scale-btn' + (n === cur ? " on" : "") + '" data-scale="' + esc(f.id) + '" data-val="' + n + '">' + n + '</button>'
+        ).join("") + '</div>';
+      }
+      return "";
+    }
+
+    function renderLiveSurvey() {
+      document.getElementById("liveTitle").textContent = state.form.title || "Umfrage";
+      document.getElementById("liveDesc").textContent = state.form.description || "";
+      document.getElementById("sharedModeBanner").hidden = !state.sharedOnly;
+      document.getElementById("modeCardBtn").className = "btn-sm " + (state.liveMode === "card" ? "btn-pale" : "");
+      document.getElementById("modeClassicBtn").className = "btn-sm " + (state.liveMode === "classic" ? "btn-pale" : "");
+
+      const visible = state.form.fields.filter(f => isFieldVisible(f, state.draftAnswers));
+      const formEl = document.getElementById("liveForm");
+      document.getElementById("liveThanks").hidden = true;
+      formEl.hidden = false;
+
+      if (!visible.length) {
+        formEl.innerHTML = '<div class="card">Keine sichtbaren Fragen vorhanden.</div>';
+        return;
+      }
+      if (state.cardIndex >= visible.length) state.cardIndex = visible.length - 1;
+      if (state.cardIndex < 0) state.cardIndex = 0;
+
+      const answeredCount = visible.filter(f => hasAnswer(state.draftAnswers[f.id])).length;
+      const pct = state.liveMode === "card"
+        ? Math.round(((state.cardIndex + 1) / visible.length) * 100)
+        : Math.round((answeredCount / visible.length) * 100);
+      document.getElementById("liveProgress").style.width = pct + "%";
+      document.getElementById("liveProgressText").textContent = state.liveMode === "card"
+        ? ("Frage " + (state.cardIndex + 1) + " von " + visible.length)
+        : (answeredCount + " von " + visible.length + " beantwortet");
+
+      const toRender = state.liveMode === "card" ? [visible[state.cardIndex]] : visible;
+      formEl.innerHTML = toRender.map((f, i) => {
+        const num = state.liveMode === "card" ? state.cardIndex + 1 : i + 1;
+        return '<div class="q-card">' +
+          '<div class="q-num">Frage ' + num + (f.required ? ' · <span style="color:var(--error)">Pflichtfeld</span>' : "") + '</div>' +
+          '<div class="q-label">' + esc(f.label) + '</div>' +
+          (f.help ? '<p class="q-help">' + esc(f.help) + '</p>' : "") +
+          renderFieldControl(f, state.draftAnswers[f.id]) +
+        '</div>';
+      }).join("") + (state.liveMode === "card"
+        ? '<div style="display:flex;justify-content:space-between;gap:10px">' +
+            '<button type="button" id="btnCardPrev"' + (state.cardIndex === 0 ? " disabled" : "") + '>← Zurück</button>' +
+            (state.cardIndex < visible.length - 1
+              ? '<button type="button" id="btnCardNext" class="btn-primary">Weiter →</button>'
+              : '<button type="submit" class="btn-primary">Antwort absenden ✓</button>') +
+          '</div>'
+        : '<div style="display:flex;justify-content:flex-end"><button type="submit" class="btn-primary">Antwort absenden ✓</button></div>');
+
+      formEl.querySelectorAll("[data-fid]").forEach(el => {
+        const fid = el.dataset.fid;
+        const handler = () => {
+          state.draftAnswers[fid] = el.type === "checkbox" ? el.checked : el.value;
+          if (state.liveMode === "classic") renderLiveSurvey();
+        };
+        if (el.type === "radio" || el.type === "checkbox" || el.type === "date") el.onchange = handler;
+        else el.oninput = () => { state.draftAnswers[fid] = el.value; };
+      });
+      formEl.querySelectorAll("[data-multi]").forEach(el => {
+        el.onchange = () => {
+          const fid = el.dataset.multi;
+          state.draftAnswers[fid] = [...formEl.querySelectorAll('[data-multi="' + fid + '"]:checked')].map(x => x.value);
+        };
+      });
+      formEl.querySelectorAll("[data-rate]").forEach(btn => {
+        btn.onclick = () => { state.draftAnswers[btn.dataset.rate] = Number(btn.dataset.val); renderLiveSurvey(); };
+      });
+      formEl.querySelectorAll("[data-scale]").forEach(btn => {
+        btn.onclick = () => { state.draftAnswers[btn.dataset.scale] = Number(btn.dataset.val); renderLiveSurvey(); };
+      });
+
+      const prevBtn = document.getElementById("btnCardPrev");
+      if (prevBtn) prevBtn.onclick = () => { state.cardIndex--; renderLiveSurvey(); };
+      const nextBtn = document.getElementById("btnCardNext");
+      if (nextBtn) nextBtn.onclick = () => {
+        const curF = visible[state.cardIndex];
+        if (curF.required && !hasAnswer(state.draftAnswers[curF.id])) {
+          showToast("Bitte fülle dieses Pflichtfeld aus.");
+          return;
+        }
+        state.cardIndex++;
+        renderLiveSurvey();
+      };
+    }
+
+    function hasAnswer(v) {
+      if (Array.isArray(v)) return v.length > 0;
+      if (typeof v === "boolean") return v === true;
+      return v !== undefined && v !== null && String(v).trim() !== "";
+    }
+
+    document.getElementById("liveForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const visible = state.form.fields.filter(f => isFieldVisible(f, state.draftAnswers));
+      for (const f of visible) {
+        if (f.required && !hasAnswer(state.draftAnswers[f.id])) {
+          showToast('Pflichtfeld fehlt: „' + f.label + '“');
+          return;
+        }
+      }
+      const resp = {
+        id: uid(),
+        formId: state.form.id,
+        submittedAt: new Date().toISOString(),
+        respondent: document.getElementById("respondentName").value.trim() || "Anonym",
+        answers: JSON.parse(JSON.stringify(state.draftAnswers))
+      };
+      state.responses.unshift(resp);
+      state.lastSubmitted = resp;
+      state.draftAnswers = {};
+      state.cardIndex = 0;
+      document.getElementById("respondentName").value = "";
+      await persist();
+      renderHeader();
+      document.getElementById("liveForm").hidden = true;
+      document.getElementById("liveThanks").hidden = false;
+      showToast("Antwort erfolgreich gespeichert");
+    };
+
+    function renderBarSvg(entries) {
+      const max = Math.max(1, ...entries.map(e => e.count));
+      const rowH = 30, w = 440, labelW = 160, barW = 210;
+      const h = Math.max(40, entries.length * rowH + 8);
+      return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="Balkendiagramm">' +
+        entries.map((e, i) => {
+          const y = i * rowH + 6;
+          const bw = Math.round((e.count / max) * barW);
+          const lbl = e.label.length > 22 ? e.label.slice(0, 21) + "…" : e.label;
+          return '<text x="0" y="' + (y + 15) + '" font-size="12" fill="#221e32">' + esc(lbl) + '</text>' +
+            '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + barW + '" height="18" rx="5" fill="#f1edff"/>' +
+            '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + bw + '" height="18" rx="5" fill="' + CHART_COLORS[i % CHART_COLORS.length] + '"/>' +
+            '<text x="' + (labelW + barW + 8) + '" y="' + (y + 15) + '" font-size="12" font-weight="700" fill="#221e32">' + e.count + '</text>';
+        }).join("") + '</svg>';
+    }
+
+    function renderDonutSvg(entries) {
+      const total = entries.reduce((s, e) => s + e.count, 0) || 1;
+      const r = 48, cx = 62, cy = 62, circ = 2 * Math.PI * r;
+      let offset = 0;
+      const slices = entries.map((e, i) => {
+        const len = (e.count / total) * circ;
+        const el = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + CHART_COLORS[i % CHART_COLORS.length] + '" stroke-width="18" stroke-dasharray="' + len + ' ' + circ + '" stroke-dashoffset="' + (-offset) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
+        offset += len;
+        return el;
+      }).join("");
+      const legend = entries.map((e, i) => {
+        const pct = Math.round((e.count / total) * 100);
+        return '<div style="display:flex;align-items:center;gap:6px;font-size:12.5px">' +
+          '<span style="width:10px;height:10px;border-radius:3px;background:' + CHART_COLORS[i % CHART_COLORS.length] + ';flex-shrink:0"></span>' +
+          '<span style="flex:1">' + esc(e.label) + '</span>' +
+          '<strong style="font-variant-numeric:tabular-nums">' + e.count + ' (' + pct + '%)</strong></div>';
+      }).join("");
+      return '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">' +
+        '<svg viewBox="0 0 124 124" width="124" height="124" role="img" aria-label="Donut-Diagramm">' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#f1edff" stroke-width="18"/>' +
+          slices +
+          '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="16" font-weight="800" fill="#221e32">' + total + '</text>' +
+        '</svg>' +
+        '<div style="flex:1;min-width:170px;display:flex;flex-direction:column;gap:5px">' + legend + '</div></div>';
+    }
+
+    function renderAnalytics() {
+      const resps = state.responses;
+      const ratingFields = state.form.fields.filter(f => f.type === "rating");
+      let avgRating = "—";
+      if (ratingFields.length && resps.length) {
+        const vals = resps.map(r => Number(r.answers[ratingFields[0].id])).filter(n => n > 0);
+        if (vals.length) avgRating = (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) + " / 5";
+      }
+      const scaleFields = state.form.fields.filter(f => f.type === "scale");
+      let avgScale = "—";
+      if (scaleFields.length && resps.length) {
+        const vals = resps.map(r => Number(r.answers[scaleFields[0].id])).filter(n => n > 0);
+        if (vals.length) avgScale = (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) + " / 10";
+      }
+      const lastDate = resps.length ? new Date(resps[0].submittedAt).toLocaleDateString("de-DE") : "—";
+
+      document.getElementById("kpiGrid").innerHTML =
+        '<div class="kpi"><div class="k-lbl">Antworten gesamt</div><div class="k-val">' + resps.length + '</div></div>' +
+        '<div class="kpi"><div class="k-lbl">Ø Sterne-Bewertung</div><div class="k-val">' + avgRating + '</div></div>' +
+        '<div class="kpi"><div class="k-lbl">Ø Skalenwert</div><div class="k-val">' + avgScale + '</div></div>' +
+        '<div class="kpi"><div class="k-lbl">Letzte Antwort</div><div class="k-val" style="font-size:20px;padding-top:6px">' + lastDate + '</div></div>';
+
+      const chartsHtml = state.form.fields.map(f => {
+        if (f.type === "single" || f.type === "checkbox") {
+          const counts = new Map();
+          const keys = f.type === "checkbox" ? ["Ja", "Nein"] : (f.options || []);
+          keys.forEach(k => counts.set(k, 0));
+          resps.forEach(r => {
+            const v = r.answers[f.id];
+            if (f.type === "checkbox") counts.set(v ? "Ja" : "Nein", (counts.get(v ? "Ja" : "Nein") || 0) + 1);
+            else if (v) counts.set(v, (counts.get(v) || 0) + 1);
+          });
+          const entries = [...counts.entries()].map(([label, count]) => ({ label, count }));
+          return '<div class="card chart-box"><h3>' + esc(f.label) + '</h3>' + renderDonutSvg(entries) + '</div>';
+        }
+        if (f.type === "multi" || f.type === "rating" || f.type === "scale") {
+          const counts = new Map();
+          if (f.type === "rating") [1,2,3,4,5].forEach(n => counts.set(n + " ★", 0));
+          else if (f.type === "scale") [1,2,3,4,5,6,7,8,9,10].forEach(n => counts.set(String(n), 0));
+          else (f.options || []).forEach(o => counts.set(o, 0));
+          resps.forEach(r => {
+            const v = r.answers[f.id];
+            if (f.type === "multi" && Array.isArray(v)) v.forEach(x => counts.set(x, (counts.get(x) || 0) + 1));
+            else if (f.type === "rating" && v) counts.set(v + " ★", (counts.get(v + " ★") || 0) + 1);
+            else if (f.type === "scale" && v) counts.set(String(v), (counts.get(String(v)) || 0) + 1);
+          });
+          const entries = [...counts.entries()].map(([label, count]) => ({ label, count }));
+          return '<div class="card chart-box"><h3>' + esc(f.label) + '</h3>' + renderBarSvg(entries) + '</div>';
+        }
+        return "";
+      }).filter(Boolean).join("");
+      document.getElementById("chartsGrid").innerHTML = chartsHtml || '<div class="card">Füge Auswahl-, Bewertungs- oder Skalenfelder hinzu, um Diagramme zu sehen.</div>';
+      renderRespTable();
+    }
+
+    function renderRespTable() {
+      const q = (document.getElementById("respSearch").value || "").toLowerCase();
+      const filtered = state.responses.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+      const wrap = document.getElementById("respTableWrap");
+      if (!filtered.length) {
+        wrap.innerHTML = '<div style="color:var(--sub);padding:16px 0">Keine Antworten vorhanden.</div>';
+        return;
+      }
+      const cols = state.form.fields;
+      wrap.innerHTML = '<table><thead><tr><th>Datum</th><th>Person</th>' +
+        cols.map(f => '<th>' + esc(f.label) + '</th>').join("") +
+        '<th class="no-print"></th></tr></thead><tbody>' +
+        filtered.map(r => '<tr><td style="white-space:nowrap">' +
+          new Date(r.submittedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) +
+          '</td><td>' + esc(r.respondent || "Anonym") + '</td>' +
+          cols.map(f => {
+            const v = r.answers[f.id];
+            const txt = Array.isArray(v) ? v.join(", ") : (typeof v === "boolean" ? (v ? "Ja" : "Nein") : (v ?? "—"));
+            return '<td>' + esc(txt) + '</td>';
+          }).join("") +
+          '<td class="no-print"><button type="button" class="btn-sm" data-del-resp="' + esc(r.id) + '" title="Löschen">✕</button></td></tr>'
+        ).join("") + '</tbody></table>';
+
+      wrap.querySelectorAll("[data-del-resp]").forEach(btn => {
+        btn.onclick = async () => {
+          state.responses = state.responses.filter(r => r.id !== btn.dataset.delResp);
+          await persist();
+          renderHeader();
+          renderAnalytics();
+        };
+      });
+    }
+
+    function downloadBlob(name, content, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    }
+    function exportCsv() {
+      const cols = state.form.fields;
+      const escCsv = (s) => '"' + String(s ?? "").replace(/"/g, '""') + '"';
+      const header = ["ID", "Zeitstempel", "Teilnehmende", ...cols.map(f => f.label)].map(escCsv).join(";");
+      const rows = state.responses.map(r => [
+        r.id, r.submittedAt, r.respondent || "Anonym",
+        ...cols.map(f => {
+          const v = r.answers[f.id];
+          return Array.isArray(v) ? v.join(", ") : (typeof v === "boolean" ? (v ? "Ja" : "Nein") : (v ?? ""));
+        })
+      ].map(escCsv).join(";"));
+      downloadBlob((state.form.id || "umfrage") + "-antworten.csv", "\uFEFF" + [header, ...rows].join("\r\n"), "text/csv;charset=utf-8");
+      showToast("CSV exportiert");
+    }
+
+    document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => switchView(b.dataset.view));
+    document.getElementById("formTitleInput").oninput = async (e) => { state.form.title = e.target.value; renderHeader(); await persist(); };
+    document.getElementById("formDescInput").oninput = async (e) => { state.form.description = e.target.value; await persist(); };
+    document.getElementById("btnApplyTemplate").onclick = async () => {
+      const key = document.getElementById("templateSelect").value;
+      if (!key) return;
+      const t = makeTemplates()[key];
+      state.form = t.form;
+      state.responses = t.responses;
+      state.selectedFieldId = t.form.fields[0] ? t.form.fields[0].id : null;
+      state.draftAnswers = {};
+      await persist();
+      renderAll();
+      showToast("Vorlage geladen");
+    };
+    document.getElementById("modeCardBtn").onclick = () => { state.liveMode = "card"; renderLiveSurvey(); };
+    document.getElementById("modeClassicBtn").onclick = () => { state.liveMode = "classic"; renderLiveSurvey(); };
+    document.getElementById("btnAnotherResp").onclick = () => renderLiveSurvey();
+    document.getElementById("btnGoAnalytics").onclick = () => switchView("analytics");
+    document.getElementById("btnExportLastResp").onclick = () => {
+      if (state.lastSubmitted) downloadBlob("antwort-" + state.lastSubmitted.id.slice(0, 8) + ".json", JSON.stringify({ response: state.lastSubmitted }, null, 2), "application/json");
+    };
+    document.getElementById("respSearch").oninput = renderRespTable;
+    document.getElementById("btnExportCsv").onclick = exportCsv;
+    document.getElementById("btnExportCsv2").onclick = exportCsv;
+    document.getElementById("btnClearResponses").onclick = async () => {
+      if (!confirm("Alle lokal gespeicherten Antworten unwiderruflich löschen?")) return;
+      state.responses = [];
+      await persist();
+      renderHeader();
+      renderAnalytics();
+    };
+
+    document.getElementById("btnCollab").onclick = () => document.getElementById("collabDialog").showModal();
+    document.getElementById("btnIO").onclick = () => document.getElementById("ioDialog").showModal();
+    document.getElementById("btnPrivacy").onclick = () => document.getElementById("privacyDialog").showModal();
+
+    async function copyHashLink(prefix, payload) {
+      const encoded = await compressJson(payload);
+      const url = location.href.split("#")[0] + "#" + prefix + "=" + encoded;
+      try { await navigator.clipboard.writeText(url); showToast("Teilbarer Link in Zwischenablage kopiert!"); }
+      catch { prompt("Link kopieren:", url); }
+    }
+    document.getElementById("btnShareLink").onclick = () => copyHashLink("form", { form: state.form });
+    document.getElementById("btnGenFormHash").onclick = () => copyHashLink("form", { form: state.form });
+    document.getElementById("btnGenSnapHash").onclick = () => copyHashLink("snapshot", { form: state.form, responses: state.responses });
+
+    document.getElementById("btnExportJson").onclick = () => {
+      downloadBlob((state.form.id || "umfragewerk") + "-backup.json", JSON.stringify({ form: state.form, responses: state.responses }, null, 2), "application/json");
+      showToast("JSON-Backup erstellt");
+    };
+
+    async function readUploadedJson() {
+      const file = document.getElementById("jsonFileInput").files[0];
+      if (!file) { showToast("Bitte zuerst eine JSON-Datei wählen"); return null; }
+      return JSON.parse(await file.text());
+    }
+    document.getElementById("btnDoMerge").onclick = async () => {
+      try {
+        const data = await readUploadedJson();
+        if (!data) return;
+        const added = mergeData(data);
+        await persist();
+        renderAll();
+        document.getElementById("ioDialog").close();
+        showToast("Merge abgeschlossen: " + added + " neue Antwort(en) übernommen");
+      } catch { showToast("Ungültige JSON-Datei"); }
+    };
+    document.getElementById("btnDoReplace").onclick = async () => {
+      try {
+        const data = await readUploadedJson();
+        if (!data || !data.form) { showToast("JSON enthält kein gültiges Formular"); return; }
+        state.form = data.form;
+        state.responses = Array.isArray(data.responses) ? data.responses : [];
+        state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
+        await persist();
+        renderAll();
+        document.getElementById("ioDialog").close();
+        showToast("Projekt komplett ersetzt");
+      } catch { showToast("Ungültige JSON-Datei"); }
+    };
+
+    document.getElementById("btnRtcHost").onclick = async () => {
+      try {
+        if (pc) pc.close();
+        pc = new RTCPeerConnection({ iceServers: getIceServers() });
+        wireDataChannel(pc.createDataChannel("umfragewerk"));
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await waitIceGathering(pc);
+        document.getElementById("sdpLocal").value = JSON.stringify(pc.localDescription);
+        setRtcUi("Offer erstellt — an Gast senden und Answer einfügen", false);
+      } catch (e) { setRtcUi("Fehler: " + e.message, false); }
+    };
+    document.getElementById("btnRtcGuest").onclick = async () => {
+      try {
+        const remote = JSON.parse(document.getElementById("sdpRemote").value.trim());
+        if (pc) pc.close();
+        pc = new RTCPeerConnection({ iceServers: getIceServers() });
+        pc.ondatachannel = (ev) => wireDataChannel(ev.channel);
+        await pc.setRemoteDescription(remote);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitIceGathering(pc);
+        document.getElementById("sdpLocal").value = JSON.stringify(pc.localDescription);
+        setRtcUi("Answer erstellt — an Host zurücksenden", false);
+      } catch (e) { setRtcUi("Fehler: " + e.message, false); }
+    };
+    document.getElementById("btnRtcAccept").onclick = async () => {
+      try {
+        if (!pc) { setRtcUi("Bitte zuerst Offer erstellen", false); return; }
+        const remote = JSON.parse(document.getElementById("sdpRemote").value.trim());
+        await pc.setRemoteDescription(remote);
+        setRtcUi("Answer übernommen — Verbindung wird aufgebaut...", false);
+      } catch (e) { setRtcUi("Fehler: " + e.message, false); }
+    };
+
+    function renderAll() {
+      renderHeader();
+      if (state.view === "builder") renderBuilder();
+      if (state.view === "live") renderLiveSurvey();
+      if (state.view === "analytics") renderAnalytics();
+    }
+
+    async function init() {
+      const hash = location.hash || "";
+      if (hash.startsWith("#form=") || hash.startsWith("#snapshot=")) {
+        try {
+          const isSnap = hash.startsWith("#snapshot=");
+          const data = await decompressJson(hash.split("=")[1]);
+          if (data && data.form) {
+            state.form = data.form;
+            state.responses = Array.isArray(data.responses) ? data.responses : [];
+            state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
+            state.sharedOnly = !isSnap;
+            await persist(false);
+            switchView(isSnap ? "analytics" : "live");
+            showToast(isSnap ? "Snapshot aus Link geladen" : "Geteilte Umfrage geladen");
+            return;
+          }
+        } catch {}
+      }
+      const saved = await dbGet("workspace");
+      if (saved && saved.form) {
+        state.form = saved.form;
+        state.responses = Array.isArray(saved.responses) ? saved.responses : [];
+      } else {
+        const def = makeTemplates().retro;
+        state.form = def.form;
+        state.responses = def.responses;
+        await persist(false);
+      }
+      state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
+      renderAll();
+    }
+    init();
+  
+  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
+  (function registerWebMcpTools() {
+    const tools = [
+      {
+        name: "get_survey_summary",
+        title: "Umfrage-Auswertung abrufen",
+        description: "Liefert Titel, Fragenanzahl und eingegangene Antworten des aktuellen Formulars.",
+        inputSchema: { type: "object", properties: {} },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async () => {
+          const f = state && state.form;
+          const resps = (state && state.responses) || [];
+          return { formId: f ? f.id : null, title: f ? f.title : "", questionCount: f && Array.isArray(f.fields) ? f.fields.length : 0, responseCount: resps.length };
+        }
+      },
+      {
+        name: "list_questions",
+        title: "Formularfragen auflisten",
+        description: "Listet alle Felder und Fragetypen des aktiven Formulars auf.",
+        inputSchema: { type: "object", properties: {} },
+        annotations: { readOnlyHint: true, consequentialHint: false },
+        execute: async () => {
+          const fields = (state && state.form && state.form.fields) || [];
+          return { count: fields.length, questions: fields.map(q => ({ id: q.id, type: q.type, label: q.label, required: Boolean(q.required) })) };
+        }
+      }
+    ];
+    try {
+      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
+        value: Object.freeze(tools.map(t => Object.freeze({
+          app: "form-survey-builder",
+          name: t.name,
+          title: t.title,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          annotations: t.annotations
+        }))),
+        writable: false,
+        configurable: true
+      });
+    } catch (_) {}
+    for (const t of tools) {
+      try {
+        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
+          window.toolManager.registerTool({
+            name: t.name,
+            naturalLanguageProperties: {
+              title: t.title,
+              description: t.description,
+              inputSchema: t.inputSchema,
+              annotations: t.annotations
+            },
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+      try {
+        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
+          document.modelContext.registerTool({
+            name: t.name,
+            description: t.description,
+            inputSchema: t.inputSchema,
+            annotations: t.annotations,
+            execute: t.execute
+          });
+        }
+      } catch (_) {}
+    }
+  })();
+
+})();
+  </script>
+</body>
+</html>
