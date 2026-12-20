@@ -9,9 +9,9 @@
   <title>UmfrageWerk · Formular-, Umfrage- &amp; Checklisten-Builder</title>
 <meta property="og:type" content="website">
 <meta property="og:title" content="UmfrageWerk · Formular-, Umfrage- &amp; Checklisten-Builder">
-<meta property="og:description" content="UmfrageWerk: Formular-, Umfrage- und Checklistenbaukasten als eigenständige HTML-App, lokal und offline.">
+<meta property="og:description" content="Blende Folgefragen passend zu den bisherigen Antworten ein. Teile die Umfrage per Link und exportiere die Ergebnisse als CSV oder JSON.">
 <meta property="og:url" content="https://godmodeai2025.github.io/form-survey-builder/">
-<meta name="description" content="UmfrageWerk: Formular-, Umfrage- und Checklistenbaukasten als eigenständige HTML-App, lokal und offline.">
+<meta name="description" content="Blende Folgefragen passend zu den bisherigen Antworten ein. Teile die Umfrage per Link und exportiere die Ergebnisse als CSV oder JSON.">
 <meta property="og:image" content="https://godmodeai2025.github.io/form-survey-builder/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -345,6 +345,12 @@
       header.topbar nav button { padding-inline: 8px; }
     }
 
+    .topbar .feature-note {
+      display: block; color: var(--sub); margin-block-start: 2px;
+      font-size: .82rem; font-weight: 500; line-height: 1.3; letter-spacing: normal;
+      white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    }
+
     /* Browser testen */
     .topbar .check-browser, #browserCheck button {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -435,6 +441,7 @@
       </div>
       <div>
         <h1>UmfrageWerk</h1>
+        <span class="feature-note">Bedingte Folgefragen</span>
         <div class="sub" id="topFormTitle">Formular- &amp; Umfrage-Builder</div>
       </div>
       <button type="button" class="check-browser" id="testBrowser" aria-haspopup="dialog" aria-controls="browserCheck" hidden>
