@@ -56,6 +56,19 @@ async function main(engine){
   await visitor.context().close();await leader.context().close()
  }
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ const visual=await page()
+ await visual.click('[data-view=analytics]')
+ for(const width of [320,390,1366])for(const colorScheme of ['dark','light']){
+  await visual.setViewportSize({width,height:820});await visual.emulateMedia({colorScheme})
+  const labels=await visual.locator('.chart-box svg text').evaluateAll(nodes=>nodes.map(el=>{
+   const style=getComputedStyle(el)
+   return [style.fill,parseFloat(style.fontSize)*el.getScreenCTM().a,style.color]
+  }))
+  assert.ok(labels.length>=2)
+  assert.ok(labels.every(([ink,h])=>h>=11.5&&(colorScheme==='light'||ink!=='rgb(34, 30, 50)'&&ink!=='rgb(102, 99, 118)')),JSON.stringify(labels))
+  assert.ok(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+ }
+ await visual.context().close()
  assert.equal(await p.locator('[data-act=dup]').first().innerText(),'Duplizieren')
  assert.match(await p.locator('[data-act=up]').first().getAttribute('aria-label'),/Frage .* nach oben verschieben/)
  for(const width of [320,390,768,1280]){
