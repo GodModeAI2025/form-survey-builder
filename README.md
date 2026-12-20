@@ -14,6 +14,16 @@ Die Feldliste nennt Duplizieren und Entfernen auch ohne Zeiger. Die zugängliche
 
 Beschriftungen und Gesamtzahlen richten sich nach dem Farbschema. Die Balken liegen unter den Antworten und behalten auf schmalen Bildschirmen lesbare Schrift.
 
+## Browser testen
+
+Wähle oben **Browser testen**. Der Test prüft die lokale Speicherung, die Komprimierung für Formularlinks und die Grafikfunktion für die Auswertung.
+
+Der WebRTC-Test verbindet zwei Endpunkte im selben Browser. Prüfe die Verbindung mit anderen Geräten und Netzwerken vor der gemeinsamen Sitzung separat.
+
+**Bestanden** bedeutet, dass ein kurzer Funktionstest gelungen ist. Bei Einschränkungen findest du neben dem Ergebnis einen Hinweis. Nach einer Änderung der Einstellungen kannst du **Erneut testen** wählen. Die Speicherprobe nutzt eine eigene temporäre Datenbank.
+
+Mit Node.js und Playwright lässt sich der Dialog in Chromium und WebKit über `node tests/browser-check.cjs` prüfen.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
