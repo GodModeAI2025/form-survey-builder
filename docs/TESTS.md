@@ -61,3 +61,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die Feldliste nennt Duplizieren und Entfernen auch ohne Zeiger. Die zugänglichen Namen enthalten die jeweilige Frage.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Balken und Ringe mit lesbaren Legenden anzeigen
+
+Beschriftungen und Gesamtzahlen richten sich nach dem Farbschema. Die Balken liegen unter den Antworten und behalten auf schmalen Bildschirmen lesbare Schrift.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

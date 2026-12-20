@@ -1570,18 +1570,18 @@
 
     function renderBarSvg(entries) {
       const max = Math.max(1, ...entries.map(e => e.count));
-      const rowH = 30, w = 440, labelW = 160, barW = 210;
+      const rowH=46,w=260,labelW=0,barW=258;
       const h = Math.max(40, entries.length * rowH + 8);
-      return '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="Balkendiagramm">' +
+      return '<div role="region" tabindex="0" aria-label="Balkendiagramm · Antworten" style="overflow-x:auto"><svg style="display:block;min-width:260px;max-width:365px" viewBox="0 0 ' + w + ' ' + h + '" width="100%" role="img" aria-label="Balkendiagramm">' +
         entries.map((e, i) => {
           const y = i * rowH + 6;
           const bw = Math.round((e.count / max) * barW);
           const lbl = e.label.length > 22 ? e.label.slice(0, 21) + "…" : e.label;
-          return '<text x="0" y="' + (y + 15) + '" font-size="12" fill="#221e32">' + esc(lbl) + '</text>' +
-            '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + barW + '" height="18" rx="5" fill="#f1edff"/>' +
-            '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + bw + '" height="18" rx="5" fill="' + CHART_COLORS[i % CHART_COLORS.length] + '"/>' +
-            '<text x="' + (labelW + barW + 8) + '" y="' + (y + 15) + '" font-size="12" font-weight="700" fill="#221e32">' + e.count + '</text>';
-        }).join("") + '</svg>';
+          return '<text x="0" y="' + (y + 15) + '" font-size="12" fill="var(--ink)">' + esc(lbl) + '</text>' +
+            '<rect x="' + labelW + '" y="' + (y + 23) + '" width="' + barW + '" height="11" rx="5" fill="#f1edff"/>' +
+            '<rect x="' + labelW + '" y="' + (y + 23) + '" width="' + bw + '" height="11" rx="5" fill="' + CHART_COLORS[i % CHART_COLORS.length] + '"/>' +
+            '<text x="258" text-anchor="end" y="' + (y + 15) + '" font-size="12" font-weight="700" fill="var(--ink)">' + e.count + '</text>';
+        }).join("") + '</svg></div>';
     }
 
     function renderDonutSvg(entries) {
@@ -1605,9 +1605,9 @@
         '<svg viewBox="0 0 124 124" width="124" height="124" role="img" aria-label="Donut-Diagramm">' +
           '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#f1edff" stroke-width="18"/>' +
           slices +
-          '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="16" font-weight="800" fill="#221e32">' + total + '</text>' +
+          '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ink)">' + total + '</text>' +
         '</svg>' +
-        '<div style="flex:1;min-width:170px;display:flex;flex-direction:column;gap:5px">' + legend + '</div></div>';
+        '<div style="flex:1;min-width:min(100%,170px);display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere">' + legend + '</div></div>';
     }
 
     // Bestehende Antworten behalten den beim Eingang gespeicherten
