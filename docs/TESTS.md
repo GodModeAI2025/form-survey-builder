@@ -71,3 +71,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 ## Antwortzeilen und Löschaktionen gemeinsam nummerieren
 
 Jede Antwort hat innerhalb ihrer Fassung eine auch beim Filtern sichtbare Nummer. Der Test prüft die Aktion für Antwort 3 mit Abbruch, Bestätigung und erneutem Öffnen. Keine Antworttexte im Aktionsnamen.
+
+## Lokale Formulare und neue Antworten zwischen Dateitabs abgleichen
+
+Die Prüfung vergleicht den neuen Titel in der zweiten Ansicht und im Export. Der Test öffnet den eigenen Formularlink, reicht eine siebte Antwort ein und prüft Zähler, Inhalt, Export und erneutes Öffnen. Lokal legt der Gast nur seine eigene Antwort für bis zu 30 Sekunden in den Dateieingang. Die Leitung verarbeitet sie mit Versionsprüfung in einer Transaktion. Ohne Empfang bleibt die Übergabe per JSON verfügbar. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
