@@ -1696,17 +1696,18 @@
 
     function renderRespTable() {
       const q = (document.getElementById("respSearch").value || "").toLowerCase();
-      const filtered = selectedEdition().rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
+      const {rows,fields:cols}=selectedEdition();
+      const numbers=new Map(rows.map((r,i)=>[r.id,i+1]));
+      const filtered = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
       const wrap = document.getElementById("respTableWrap");
       if (!filtered.length) {
         wrap.innerHTML = '<div style="color:var(--sub);padding:16px 0">Keine Antworten vorhanden.</div>';
         return;
       }
-      const cols = selectedEdition().fields;
       wrap.innerHTML = '<table><thead><tr><th>Datum</th><th>Person</th>' +
         cols.map(f => '<th>' + esc(f.label) + '</th>').join("") +
         '<th class="no-print"></th></tr></thead><tbody>' +
-        filtered.map(r => '<tr><td style="white-space:nowrap">' +
+        filtered.map(r => '<tr><td style="white-space:nowrap"><strong>Antwort '+numbers.get(r.id)+'</strong><br>' +
           new Date(r.submittedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) +
           '</td><td>' + esc(r.respondent || "Anonym") + '</td>' +
           cols.map(f => {
@@ -1714,12 +1715,12 @@
             const txt = Array.isArray(v) ? v.join(", ") : (typeof v === "boolean" ? (v ? "Ja" : "Nein") : (v ?? "—"));
             return '<td>' + esc(txt) + '</td>';
           }).join("") +
-          '<td class="no-print"><button type="button" class="btn-sm" data-del-resp="' + esc(r.id) + '" title="Löschen">✕</button></td></tr>'
+          '<td class="no-print"><button type="button" class="btn-sm" data-del-resp="' + esc(r.id) + '">Antwort '+numbers.get(r.id)+' löschen</button></td></tr>'
         ).join("") + '</tbody></table>';
 
       wrap.querySelectorAll("[data-del-resp]").forEach(btn => {
         btn.onclick = async () => {
-          if(!confirm("Diese Antwort löschen?"))return;
+          if(!confirm(btn.textContent+"?"))return;
           state.deletedResponses.push(btn.dataset.delResp);
           state.responses = state.responses.filter(r => r.id !== btn.dataset.delResp);
           await persist();

@@ -67,3 +67,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Beschriftungen und Gesamtzahlen richten sich nach dem Farbschema. Die Balken liegen unter den Antworten und behalten auf schmalen Bildschirmen lesbare Schrift.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Der Chromium-Test koppelt zwei isolierte Browserkontexte per WebRTC ohne externe ICE-Server. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Antwortzeilen und Löschaktionen gemeinsam nummerieren
+
+Jede Antwort hat innerhalb ihrer Fassung eine auch beim Filtern sichtbare Nummer. Der Test prüft die Aktion für Antwort 3 mit Abbruch, Bestätigung und erneutem Öffnen. Keine Antworttexte im Aktionsnamen.
