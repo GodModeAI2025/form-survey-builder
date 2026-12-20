@@ -758,6 +758,124 @@
     };
 
     const bc = ("BroadcastChannel" in window) ? new BroadcastChannel("form-survey-builder-sync") : null;
+    // Manche Browser teilen bei file: den lokalen Speicher ohne Kanalzustellung.
+    // Es wird nur eine Änderungskennung abgelegt, keine zweite Kopie des Bestands.
+    const fileKey="form-survey-builder:change:"+location.pathname;
+    const fileTab=Math.random().toString(36).slice(2);
+    let readActive=false,lastRead="";
+    function announceFile(){
+      if(location.protocol!=="file:"||(state.sharedOnly))return;
+      try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
+    }
+    async function readFileChanges(){
+      if(location.protocol!=="file:"||readActive||(state.sharedOnly))return;
+      const key=fileKey+":"+("");
+      let marker;
+      try{marker=localStorage.getItem(key)}catch{return}
+      if(!marker||marker===lastRead||marker.startsWith(fileTab+":"))return;
+      readActive=true;
+      try{
+        const applied=await (async()=>{
+          if(writeFailed||editing.size)return false;
+          const current=await dbGet("workspace");
+          if(editing.size||state.sharedOnly||writeFailed)return false;
+          if(current?.form?.id===state.form.id&&validForm(current.form)){
+            mergeData(current);renderAll()
+          }
+        })();
+        if(applied!==false)lastRead=marker
+      }catch{lastRead=marker;showToast("Lokale Aktualisierung fehlgeschlagen. Daten prüfen.")}finally{readActive=false}
+    }
+    function watchFile(){
+      if(location.protocol!=="file:"||(state.sharedOnly))return;
+      window.addEventListener("focus",readFileChanges);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)readFileChanges()});
+      setInterval(()=>{if(!document.hidden)readFileChanges()},800)
+    }
+
+    // Getrennter Eingang für Einladungen im Dateibetrieb. Gäste schreiben
+    // ausschließlich ihre eigene Einreichung und lesen keinen Arbeitsbestand.
+    const inboxKey=fileKey+":incoming:";
+    let lastDelivery="",receiving=false,inboxBlocked=false;
+    async function fileSubmission(msg){
+      if(location.protocol!=="file:"||!(state.sharedOnly))return false;
+      const key=inboxKey+uid(),until=Date.now()+30000;
+      let db;
+      try{
+        db=await openDB();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction("kv","readwrite");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          tx.objectStore("kv").put({msg,until},key)
+        });
+        setTimeout(async()=>{
+          let temp;
+          try{
+            temp=await openDB();
+            temp.transaction("kv","readwrite").objectStore("kv").delete(key)
+          }catch{}finally{temp?.close()}
+        },30500);
+        localStorage.setItem(inboxKey,uid());
+        return true
+      }catch{return false}finally{db?.close()}
+    }
+    async function receiveLocal(){
+      if(inboxBlocked||receiving||state.sharedOnly||writeFailed||editing.size)return;
+      let db;
+      try{
+        const marker=localStorage.getItem(inboxKey);
+        if(!marker||marker===lastDelivery||localStorage.getItem(DB_NAME+":workspace:recovery"))return;
+        receiving=true;
+        db=await openDB();
+        if(state.sharedOnly||writeFailed||editing.size)return;
+        // Eingang und Zieldaten in derselben Transaktion aktualisieren.
+        // So übernimmt auch bei mehreren offenen Fenstern nur eine Leitung.
+        let changed=false,invalid=false;
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction("kv","readwrite"),store=tx.objectStore("kv");
+          tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+          store.get("workspace").onsuccess=event=>{
+            const current=event.target.result;
+            if(state.sharedOnly||!current||current.form?.id!==state.form.id)return;
+            const range=IDBKeyRange.bound(inboxKey,inboxKey+"\uffff");
+            store.openCursor(range).onsuccess=e=>{
+              const cursor=e.target.result;
+              if(!cursor){
+                if(changed)store.put(localProject(),"workspace");
+                return
+              }
+              const {msg,until}=cursor.value||{};
+              if(!(until>Date.now()))cursor.delete();
+              else if(msg?.type==="sync"&&msg.response?.formId===current.form.id){
+                try{
+                  mergeData(current);
+                  mergeData({response:msg.response})
+                  changed=true
+                }catch{invalid=true}
+                cursor.delete()
+              }
+              cursor.continue()
+            }
+          }
+        });
+        lastDelivery=marker;
+        if(changed){
+          localStorage.setItem(fileKey+":","incoming:"+marker);
+          bc?.postMessage({type:"refresh",from:nodeId});
+          await readFileChanges()
+        }
+        if(invalid)showToast("Antwort passt nicht. Bitte die ursprüngliche Datei oder den Antwortlink prüfen.")
+      }catch{
+        inboxBlocked=true;
+        showToast("Lokaler Empfang nicht verfügbar. Bitte Antwort als Datei oder Link übergeben.")
+      }finally{db?.close();receiving=false}
+    }
+    function listenForSubmissions(){
+      if(location.protocol!=="file:"||state.sharedOnly)return;
+      setInterval(receiveLocal,475);
+      window.addEventListener("focus",receiveLocal)
+    }
+
     const nodeId = uid();
 
     function toBase64Url(bytes) {
@@ -1079,13 +1197,14 @@
       if(state.sharedOnly){
         if(broadcast&&state.lastSubmitted){
           const msg={type:"sync",from:nodeId,response:state.lastSubmitted};
-          if(dc?.readyState==="open")rtcSend(msg);else bc?.postMessage(msg)
+          if(dc?.readyState==="open")rtcSend(msg);else if(!await fileSubmission(msg))bc?.postMessage(msg)
         }
         return
       }
       state.form.updatedAt = new Date().toISOString();
       if(replace){editing.clear();remember()}else collectChanges();
       if(!await dbSet("workspace",localProject(),replace))return false;
+      announceFile();
       document.getElementById("saveStatus").innerHTML = '<span class="dot"></span> Lokal gespeichert';
       displayChanges();
       if (broadcast) {
@@ -1151,7 +1270,7 @@
         }
         if (ev.data.type === "sync") {
           if(ev.data.response)mergeData({response:ev.data.response});else return;
-          await dbSet("workspace",localProject());
+          if(await dbSet("workspace",localProject()))announceFile();
           renderAll();
           showToast(state.pending.length?"Original in der Auswertung prüfen":"Aktualisierung aus anderem Tab empfangen");
         }
@@ -1805,7 +1924,8 @@
     document.getElementById("btnGenFormHash").onclick = () => copyHashLink("form", { form: visibleForm(state.form) });
     document.getElementById("btnGenSnapHash").onclick = () => copyHashLink("snapshot", { form: visibleForm(state.form), responses: state.responses });
 
-    document.getElementById("btnExportJson").onclick = () => {
+    document.getElementById("btnExportJson").onclick = async () => {
+      await readFileChanges();
       downloadBlob((state.form.id || "umfragewerk") + "-backup.json", JSON.stringify(localProject(), null, 2), "application/json");
       showToast("JSON-Backup erstellt");
     };
@@ -1988,7 +2108,7 @@
       state.selectedFieldId = state.form.fields[0] ? state.form.fields[0].id : null;
       remember();renderAll();
     }
-    init();
+    init().then(()=>{watchFile();listenForSubmissions()});
 
 
   // Nur Zähler. Keine fremden Eingaben in gespeicherten Inhalten suchen.

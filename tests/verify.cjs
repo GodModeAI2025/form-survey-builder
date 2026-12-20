@@ -6,6 +6,78 @@ const hooks='dbSet,state,schema,cleanAnswers,compressJson,mergeData,attach:wireD
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
+async function twoWindows(browser,localFile,source,action){
+ for(const web of [false,true]){
+  const context=await browser.newContext({viewport:{width:1280,height:940}})
+  try{
+   const target=web?'https://offline.invalid/example/index.html':localFile
+   await context.route(/^https?:/,route=>route.request().url().split('?')[0]===target?route.fulfill({contentType:'text/html',body:source}):route.abort())
+   const a=await context.newPage(),b=await context.newPage()
+   for(const p of [a,b]){
+    p.setDefaultTimeout(5800)
+    p.on('dialog',d=>d.accept())
+    await p.goto(target);await p.waitForTimeout(325)
+   }
+   const token='Synchronprobe841'
+   const [menu,control]=await action(a,b,token)
+   await b.bringToFront()
+   await b.waitForFunction(t=>document.body.innerText.includes(t)||[...document.querySelectorAll('input,textarea')].some(e=>e.value===t),token)
+   if(control==='#btnExpMd')await b.locator('[data-rec]').filter({hasText:token}).click()
+   if(menu)await b.click(menu)
+   const [file]=await Promise.all([b.waitForEvent('download'),b.click(control)])
+   const data=fs.readFileSync(await file.path(),'utf8')
+   assert.ok(data.includes(token),'Empfangener Inhalt fehlt im Export')
+   if(control==='#io-exp')assert.doesNotMatch(data,/secretNote|secretIniBonus|SL-Detail/)
+   console.log(web?'Gemeinsamer Testursprung OK':'Lokale Datei OK')
+  }finally{await context.close()}
+ }
+}
+
+const fileAction=async(a,b,token)=>{
+  await a.fill('#formTitleInput',token);await a.press('#formTitleInput','Tab')
+  await b.bringToFront()
+  await b.waitForFunction(t=>document.querySelector('#formTitleInput').value===t,token)
+  await a.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async url=>window.copiedUrl=url}}))
+  await a.click('#btnShareLink')
+  await a.waitForFunction(()=>window.copiedUrl)
+  const guest=await a.context().newPage()
+  guest.setDefaultTimeout(5800)
+  await guest.goto(await a.evaluate(()=>window.copiedUrl))
+  const backup=async tab=>{
+   await tab.bringToFront()
+   await tab.click('#btnIO')
+   const [file]=await Promise.all([tab.waitForEvent('download'),tab.click('#btnExportJson')])
+   const data=JSON.parse(fs.readFileSync(await file.path(),'utf8'))
+   await tab.keyboard.press('Escape')
+   return data
+  }
+  await guest.click('#modeClassicBtn')
+  await guest.fill('#respondentName','GastB')
+  await guest.click('[data-rate][data-val="5"]')
+  await guest.locator('#liveForm [type=radio]').first().check()
+  await guest.locator('[data-multi]').first().check()
+  await guest.click('[data-scale][data-val="9"]')
+  await guest.click('#liveForm [type=submit]')
+  await guest.waitForSelector('#liveThanks')
+  assert.ok(!(await guest.isVisible('#btnIO')))
+  for(const tab of [a,b]){
+   await tab.bringToFront()
+   await tab.waitForFunction(()=>document.querySelector('#respBadge').textContent==='(7)')
+  }
+  const extract=data=>{
+   assert.equal(data.responses.length,7)
+   const rows=data.responses.filter(r=>r.respondent==='GastB')
+   assert.equal(rows.length,1)
+   assert.ok(Object.values(rows[0].answers).includes(9))
+   return rows[0]
+  }
+  const initial=extract(await backup(b))
+  await a.reload()
+  await a.waitForFunction(()=>document.querySelector('#respBadge').textContent==='(7)')
+  assert.deepEqual(extract(await backup(a)),initial)
+  await guest.close()
+  return ['#btnIO','#btnExportJson']
+}
 async function main(engine){
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
  async function page(profile='',context){
@@ -30,6 +102,7 @@ async function main(engine){
   return p
  }
  try{
+ await twoWindows(browser,url,src,fileAction)
  if(engine==='chromium'){
   const leader=await page('rtc'),visitor=await page('rtc')
 
