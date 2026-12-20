@@ -10,6 +10,8 @@ Noch nicht zugeordnete Antworten bleiben außerhalb von Auswertung und CSV. Die 
 
 Sternbewertungen nennen die Skala. Die Verschiebeaktionen nennen die gewählte Frage.
 
+Die Feldliste nennt Duplizieren und Entfernen auch ohne Zeiger. Die zugänglichen Namen enthalten die jeweilige Frage.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
